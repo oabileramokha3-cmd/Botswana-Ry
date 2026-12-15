@@ -93,9 +93,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       .then((status) => {
         if (!active) return;
         setNeedsBootstrap(status.needsBootstrap);
+        setAuthError(null);
       })
-      .catch(() => {
-        // fallback to login form
+      .catch((error) => {
+        if (!active) return;
+        const msg = error instanceof Error ? error.message : 'Unable to reach portal API.';
+        setAuthError(`Portal backend unavailable (${msg}). Redeploy with API routes enabled.`);
       })
       .finally(() => {
         if (active) setAuthStatusLoading(false);
