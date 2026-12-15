@@ -1,28 +1,32 @@
 import React, { useState } from 'react';
-import { 
-  Send, 
-  CheckCircle2, 
-  FileText, 
-  Phone, 
-  MapPin, 
-  MessageCircle, 
-  Printer, 
-  Building, 
+import {
+  Send,
+  CheckCircle2,
+  FileText,
+  Phone,
+  MapPin,
+  MessageCircle,
+  Printer,
   Calendar,
-  Sparkles,
   ShieldCheck,
-  Download
+  Mail,
+  Facebook,
+  Globe,
 } from 'lucide-react';
 import { INVENTORY_ITEMS, BOTSWANA_DISTRICTS } from '../data/inventory';
-import { InquiryFormData, MachineryItem } from '../types';
+import type { InquiryFormData, MachineryItem } from '../types';
+import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import { submitInquiry } from '../services/api';
 
 interface ContactInquirySectionProps {
+  inventory?: MachineryItem[];
   selectedMachine: MachineryItem | null;
   onClearSelectedMachine: () => void;
   prefilledNotes?: string;
 }
 
 export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
+  inventory = INVENTORY_ITEMS,
   selectedMachine,
   onClearSelectedMachine,
   prefilledNotes = '',
@@ -39,6 +43,8 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
     notes: prefilledNotes,
   });
 
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedQuote, setSubmittedQuote] = useState<{
     referenceId: string;
     date: string;
@@ -67,17 +73,30 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
     }
   }, [prefilledNotes]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ref = `RY-BW-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const matched = INVENTORY_ITEMS.find((it) => it.id === formData.machineryId);
-    
-    setSubmittedQuote({
-      referenceId: ref,
-      date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      item: matched,
-      data: { ...formData },
-    });
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await submitInquiry(formData);
+      const matched = inventory.find((it) => it.id === formData.machineryId);
+      setSubmittedQuote({
+        referenceId: result.referenceId,
+        date: new Date(result.createdAt).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
+        item: matched,
+        data: { ...formData },
+      });
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : 'Unable to send inquiry. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const formatPula = (amount?: number) => {
@@ -86,7 +105,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
   };
 
   return (
-    <section id="contact" className="py-16 sm:py-24 bg-[#0a0b0f] border-t border-[#1f2330] relative">
+    <section id="contact" className="scroll-mt-28 py-16 sm:py-24 bg-[#0a0b0f] border-t border-[#1f2330] relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
@@ -107,17 +126,32 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
           {/* Contact Details & Headquarters Info */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-[#12141c] border border-[#262b3a] rounded-2xl p-6 sm:p-7 space-y-6 shadow-xl">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Building className="w-5 h-5 text-red-500" />
-                <span>RY AGRI Dealership Headquarters</span>
-              </h3>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 px-1.5 py-1 rounded-full bg-white flex items-center justify-center shrink-0">
+                    <img
+                      src={RY_AGRI_CONTACT.logoUrl}
+                      alt="RY AGRI Botswana Logo"
+                      className="h-full w-auto object-contain rounded-full"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-white">
+                      {RY_AGRI_CONTACT.companyName} HQ
+                    </h3>
+                    <span className="text-[11px] text-gray-400">
+                      {RY_AGRI_CONTACT.tagline}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
               <div className="space-y-4 text-xs">
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-white block">Central Showroom &amp; Heavy Yard:</span>
-                    <span className="text-gray-300">Plot 20562, Gaborone West Industrial, Gaborone, Botswana</span>
+                    <span className="font-bold text-white block">Mmamashia Showroom &amp; Heavy Yard:</span>
+                    <span className="text-gray-300">{RY_AGRI_CONTACT.address}</span>
                   </div>
                 </div>
 
@@ -132,11 +166,51 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 <div className="flex items-start gap-3">
                   <Phone className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-white block">Direct Sales Hotline:</span>
-                    <a href="tel:+2673951200" className="text-red-400 font-semibold hover:underline">
-                      +267 395 1200
+                    <span className="font-bold text-white block">Direct Office &amp; WhatsApp Sales:</span>
+                    <a href={RY_AGRI_CONTACT.phoneHref} className="text-red-400 font-semibold hover:underline tabular-nums">
+                      {RY_AGRI_CONTACT.phoneDisplay}
                     </a>
-                    <span className="text-gray-400 block">Mobile / WhatsApp: +267 72 345 678</span>
+                    <span className="text-gray-300 block tabular-nums">
+                      WhatsApp / Mobile:{' '}
+                      <a
+                        href={buildWhatsAppUrl()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-400 font-semibold hover:underline"
+                      >
+                        {RY_AGRI_CONTACT.whatsappDisplay}
+                      </a>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <Mail className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-white block">Email &amp; Online Channels:</span>
+                    <a href={RY_AGRI_CONTACT.emailHref} className="text-gray-200 hover:text-white hover:underline block">
+                      {RY_AGRI_CONTACT.email}
+                    </a>
+                    <div className="flex items-center gap-3 mt-1">
+                      <a
+                        href={RY_AGRI_CONTACT.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-gray-300 hover:text-white"
+                      >
+                        <Globe className="w-3.5 h-3.5 text-red-400" />
+                        <span>{RY_AGRI_CONTACT.websiteDisplay}</span>
+                      </a>
+                      <a
+                        href={RY_AGRI_CONTACT.facebookUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+                      >
+                        <Facebook className="w-3.5 h-3.5" />
+                        <span>Facebook Page</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
 
@@ -153,11 +227,13 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
               {/* Direct WhatsApp Quick Chat Card */}
               <div className="p-4 rounded-xl bg-gradient-to-br from-[#102319] to-[#0c1811] border border-emerald-800/60 flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-xs font-bold text-emerald-300 block">Need Instant Assistance?</span>
-                  <span className="text-[11px] text-gray-300">Chat directly with a sales engineer on WhatsApp.</span>
+                  <span className="text-xs font-bold text-emerald-300 block">
+                    Chat on WhatsApp ({RY_AGRI_CONTACT.whatsappDisplay})
+                  </span>
+                  <span className="text-[11px] text-gray-300">Direct inquiries for tractors, spares &amp; implements.</span>
                 </div>
                 <a
-                  href="https://wa.me/26772345678?text=Hello%20RY%20AGRI%20Botswana%2C%20I%20am%20inquiring%20about%20farming%20machinery."
+                  href={buildWhatsAppUrl('Hello RY AGRI Botswana, I am inquiring about farming machinery.')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 transition-colors"
@@ -199,9 +275,18 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 {/* Printable Pro-Forma Summary Slip */}
                 <div className="bg-[#0b0c10] border border-[#252a3a] rounded-xl p-5 space-y-4 text-xs font-mono">
                   <div className="flex items-center justify-between border-b border-[#222634] pb-3 font-sans">
-                    <div>
-                      <span className="font-extrabold text-white text-base">RY AGRI BOTSWANA</span>
-                      <span className="text-[10px] text-gray-400 block">Registered Agricultural Dealer</span>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={RY_AGRI_CONTACT.logoUrl}
+                        alt="RY AGRI Botswana"
+                        className="h-8 w-auto rounded-full bg-white p-0.5"
+                      />
+                      <div>
+                        <span className="font-extrabold text-white text-base">RY AGRI BOTSWANA</span>
+                        <span className="text-[10px] text-gray-400 block">
+                          {RY_AGRI_CONTACT.address} &middot; {RY_AGRI_CONTACT.whatsappDisplay}
+                        </span>
+                      </div>
                     </div>
                     <div className="text-right text-[11px]">
                       <span className="text-gray-400">Date: {submittedQuote.date}</span>
@@ -257,7 +342,9 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                     </button>
 
                     <a
-                      href={`https://wa.me/26772345678?text=Hello%20RY%20AGRI%2C%20my%20Quotation%20Ref%20is%20${submittedQuote.referenceId}%20for%20${encodeURIComponent(submittedQuote.data.machineryName || 'Machinery')}.%20Please%20assist.`}
+                      href={buildWhatsAppUrl(
+                        `Hello RY AGRI Botswana, my Quotation Ref is ${submittedQuote.referenceId} for ${submittedQuote.data.machineryName || 'Machinery'}. Please assist.`
+                      )}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"
@@ -280,6 +367,11 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
             ) : (
               /* Inquiry Form */
               <form onSubmit={handleSubmit} className="space-y-4">
+                {submitError && (
+                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 text-xs font-semibold">
+                    {submitError}
+                  </div>
+                )}
                 {/* Equipment Selected Banner */}
                 {selectedMachine ? (
                   <div className="p-3.5 rounded-xl bg-[#1b1e2a] border border-red-700/60 flex items-center justify-between gap-3">
@@ -317,7 +409,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                     <select
                       value={formData.machineryId}
                       onChange={(e) => {
-                        const it = INVENTORY_ITEMS.find((x) => x.id === e.target.value);
+                        const it = inventory.find((x) => x.id === e.target.value);
                         setFormData({
                           ...formData,
                           machineryId: e.target.value,
@@ -327,7 +419,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                       className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500"
                     >
                       <option value="">-- General Inquiry / Whole Implements Package --</option>
-                      {INVENTORY_ITEMS.map((item) => (
+                      {inventory.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.name} ({item.condition} - {formatPula(item.priceBWP)})
                         </option>
@@ -389,7 +481,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                       required
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="e.g. +267 72 345 678"
+                      placeholder="e.g. +267 74 448 655"
                       className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500"
                     />
                   </div>
@@ -461,10 +553,13 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 {/* Submit button */}
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-red-950/60 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                  disabled={submitting}
+                  className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-sm tracking-wide shadow-lg shadow-red-950/60 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Submit Inquiry &amp; Generate Pro-Forma</span>
+                  <span>
+                    {submitting ? 'Submitting Quotation...' : 'Submit Inquiry & Generate Pro-Forma'}
+                  </span>
                 </button>
               </form>
             )}

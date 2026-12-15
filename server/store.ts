@@ -1,0 +1,611 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { BOTSWANA_BRANCHES, INVENTORY_ITEMS } from '../src/data/inventory.ts';
+import type {
+  BranchLocation,
+  CustomerInquiryRecord,
+  InquiryFormData,
+  InquiryStatus,
+  MachineryItem,
+  PortalRole,
+  PortalUserPublic,
+  ServiceRequestPayload,
+  ServiceRequestRecord,
+  ServiceRequestStatus,
+} from '../src/types/index.ts';
+import {
+  hashPassword,
+  normalizeUsername,
+  validatePasswordStrength,
+  validateUsername,
+  verifyPassword,
+} from './auth.ts';
+import { sanitizeImageUrl } from './uploads.ts';
+
+export interface StoredPortalUser extends PortalUserPublic {
+  passwordHash: string;
+}
+
+interface PortalDatabase {
+  users: StoredPortalUser[];
+  inventory: MachineryItem[];
+  branches: BranchLocation[];
+  inquiries: CustomerInquiryRecord[];
+  serviceRequests: ServiceRequestRecord[];
+}
+
+function toPublicUser(user: StoredPortalUser): PortalUserPublic {
+  const { passwordHash: _ignored, ...rest } = user;
+  return rest;
+}
+
+function cloneSeed<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export class PortalStore {
+  private readonly dbFilePath: string;
+  private writeQueue: Promise<unknown>;
+
+  constructor(dbFilePath: string = path.resolve('.data', 'ryagri-db.json')) {
+    this.dbFilePath = path.resolve(dbFilePath);
+    this.writeQueue = Promise.resolve();
+  }
+
+  private async ensureInitialized(): Promise<PortalDatabase> {
+    try {
+      const content = await fs.readFile(this.dbFilePath, 'utf8');
+      const parsed = JSON.parse(content) as Partial<PortalDatabase>;
+      return {
+        users: Array.isArray(parsed.users) ? parsed.users : [],
+        inventory: Array.isArray(parsed.inventory) ? parsed.inventory : cloneSeed(INVENTORY_ITEMS),
+        branches: Array.isArray(parsed.branches) ? parsed.branches : cloneSeed(BOTSWANA_BRANCHES),
+        inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
+        serviceRequests: Array.isArray(parsed.serviceRequests) ? parsed.serviceRequests : [],
+      };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code !== 'ENOENT') {
+        throw error;
+      }
+      const initial: PortalDatabase = {
+        users: [],
+        inventory: cloneSeed(INVENTORY_ITEMS),
+        branches: cloneSeed(BOTSWANA_BRANCHES),
+        inquiries: [],
+        serviceRequests: [],
+      };
+      await this.persist(initial);
+      return initial;
+    }
+  }
+
+  private async persist(db: PortalDatabase): Promise<void> {
+    const dir = path.dirname(this.dbFilePath);
+    await fs.mkdir(dir, { recursive: true });
+    const tmpPath = `${this.dbFilePath}.${crypto.randomUUID()}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+    await fs.rename(tmpPath, this.dbFilePath);
+  }
+
+  private runSerialized<T>(fn: (db: PortalDatabase) => Promise<T>): Promise<T> {
+    const task = this.writeQueue.then(async () => {
+      const db = await this.ensureInitialized();
+      return fn(db);
+    });
+    this.writeQueue = task.catch(() => undefined);
+    return task;
+  }
+
+  async hasAnyUsers(): Promise<boolean> {
+    const db = await this.ensureInitialized();
+    return db.users.length > 0;
+  }
+
+  async listUsersPublic(): Promise<PortalUserPublic[]> {
+    const db = await this.ensureInitialized();
+    return db.users.map(toPublicUser);
+  }
+
+  async findUserById(id: string): Promise<StoredPortalUser | null> {
+    const db = await this.ensureInitialized();
+    return db.users.find((u) => u.id === id) ?? null;
+  }
+
+  async findUserByUsername(username: string): Promise<StoredPortalUser | null> {
+    const normalized = normalizeUsername(username);
+    const db = await this.ensureInitialized();
+    return db.users.find((u) => normalizeUsername(u.username) === normalized) ?? null;
+  }
+
+  async bootstrapOwner(input: {
+    username: string;
+    displayName: string;
+    password: string;
+  }): Promise<PortalUserPublic> {
+    const usernameCheck = validateUsername(input.username);
+    if (!usernameCheck.valid) {
+      throw new Error(usernameCheck.error);
+    }
+    const passCheck = validatePasswordStrength(input.password);
+    if (!passCheck.valid) {
+      throw new Error(passCheck.error);
+    }
+    const displayName = input.displayName.trim() || 'Dealership Owner';
+
+    return this.runSerialized(async (db) => {
+      if (db.users.length > 0) {
+        throw new Error('Owner account has already been configured.');
+      }
+      const now = new Date().toISOString();
+      const user: StoredPortalUser = {
+        id: crypto.randomUUID(),
+        username: normalizeUsername(input.username),
+        displayName,
+        role: 'owner',
+        branch: 'Mmamashia HQ',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: 'first-run-setup',
+        passwordHash: await hashPassword(input.password),
+      };
+      db.users.push(user);
+      await this.persist(db);
+      return toPublicUser(user);
+    });
+  }
+
+  async createUser(
+    input: {
+      username: string;
+      displayName: string;
+      password: string;
+      role: PortalRole;
+      branch: string;
+    },
+    createdByUsername: string
+  ): Promise<PortalUserPublic> {
+    const usernameCheck = validateUsername(input.username);
+    if (!usernameCheck.valid) {
+      throw new Error(usernameCheck.error);
+    }
+    const passCheck = validatePasswordStrength(input.password);
+    if (!passCheck.valid) {
+      throw new Error(passCheck.error);
+    }
+    const displayName = input.displayName.trim();
+    if (displayName.length < 2 || displayName.length > 60) {
+      throw new Error('Staff full name must be between 2 and 60 characters.');
+    }
+    const role: PortalRole = input.role === 'owner' ? 'owner' : 'staff';
+    const branch = input.branch.trim() || 'Mmamashia HQ';
+    const normalized = normalizeUsername(input.username);
+
+    return this.runSerialized(async (db) => {
+      if (db.users.some((u) => normalizeUsername(u.username) === normalized)) {
+        throw new Error(`Username "${normalized}" already exists.`);
+      }
+      const now = new Date().toISOString();
+      const created: StoredPortalUser = {
+        id: crypto.randomUUID(),
+        username: normalized,
+        displayName,
+        role,
+        branch,
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: createdByUsername,
+        passwordHash: await hashPassword(input.password),
+      };
+      db.users.push(created);
+      await this.persist(db);
+      return toPublicUser(created);
+    });
+  }
+
+  async updateUser(
+    userId: string,
+    patch: {
+      displayName?: string;
+      role?: PortalRole;
+      branch?: string;
+      active?: boolean;
+      newPassword?: string;
+    },
+    actingUserId: string
+  ): Promise<PortalUserPublic> {
+    if (patch.newPassword !== undefined && patch.newPassword !== '') {
+      const passCheck = validatePasswordStrength(patch.newPassword);
+      if (!passCheck.valid) {
+        throw new Error(passCheck.error);
+      }
+    }
+
+    return this.runSerialized(async (db) => {
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) {
+        throw new Error('Staff account not found.');
+      }
+
+      const activeOwners = db.users.filter((u) => u.active && u.role === 'owner');
+      const isTargetLastActiveOwner =
+        target.active && target.role === 'owner' && activeOwners.length <= 1;
+
+      if (isTargetLastActiveOwner && (patch.active === false || patch.role === 'staff')) {
+        throw new Error('Cannot deactivate or demote the last active owner account.');
+      }
+
+      if (target.id === actingUserId && patch.active === false) {
+        throw new Error('You cannot deactivate your own active session account.');
+      }
+
+      if (patch.displayName !== undefined) {
+        const trimmed = patch.displayName.trim();
+        if (trimmed.length < 2 || trimmed.length > 60) {
+          throw new Error('Display name must be between 2 and 60 characters.');
+        }
+        target.displayName = trimmed;
+      }
+      if (patch.role === 'owner' || patch.role === 'staff') {
+        target.role = patch.role;
+      }
+      if (patch.branch !== undefined) {
+        target.branch = patch.branch.trim() || target.branch;
+      }
+      if (typeof patch.active === 'boolean') {
+        target.active = patch.active;
+      }
+      if (patch.newPassword) {
+        target.passwordHash = await hashPassword(patch.newPassword);
+      }
+      target.updatedAt = new Date().toISOString();
+
+      await this.persist(db);
+      return toPublicUser(target);
+    });
+  }
+
+  async deleteUser(userId: string, actingUserId: string): Promise<void> {
+    return this.runSerialized(async (db) => {
+      const index = db.users.findIndex((u) => u.id === userId);
+      if (index === -1) {
+        throw new Error('Account not found.');
+      }
+      const target = db.users[index];
+      if (target.id === actingUserId) {
+        throw new Error('You cannot delete your own currently signed-in account.');
+      }
+      const activeOwners = db.users.filter((u) => u.active && u.role === 'owner');
+      if (target.active && target.role === 'owner' && activeOwners.length <= 1) {
+        throw new Error('Cannot delete the last active owner account.');
+      }
+      db.users.splice(index, 1);
+      await this.persist(db);
+    });
+  }
+
+  async changeOwnPassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<void> {
+    const passCheck = validatePasswordStrength(newPassword);
+    if (!passCheck.valid) {
+      throw new Error(passCheck.error);
+    }
+
+    return this.runSerialized(async (db) => {
+      const user = db.users.find((u) => u.id === userId);
+      if (!user) {
+        throw new Error('User record not found.');
+      }
+      const ok = await verifyPassword(currentPassword, user.passwordHash);
+      if (!ok) {
+        throw new Error('Current password is incorrect.');
+      }
+      user.passwordHash = await hashPassword(newPassword);
+      user.updatedAt = new Date().toISOString();
+      await this.persist(db);
+    });
+  }
+
+  // Catalog (Inventory & Branches)
+  async getInventory(): Promise<MachineryItem[]> {
+    const db = await this.ensureInitialized();
+    return db.inventory;
+  }
+
+  async getBranches(): Promise<BranchLocation[]> {
+    const db = await this.ensureInitialized();
+    return db.branches;
+  }
+
+  private sanitizeMachineryInput(input: Partial<MachineryItem>, fallbackId?: string): MachineryItem {
+    const name = (input.name || '').trim();
+    const model = (input.model || '').trim();
+    if (!name || !model) {
+      throw new Error('Equipment name and model code are required.');
+    }
+
+    const validCategories = new Set([
+      'tractors',
+      'tillage',
+      'planting',
+      'sprayers',
+      'harvesting',
+      'trailers',
+      'feed',
+    ]);
+    const category = validCategories.has(String(input.category))
+      ? (input.category as MachineryItem['category'])
+      : 'tractors';
+
+    const categoryLabels: Record<string, string> = {
+      tractors: 'Tractors',
+      tillage: 'Tillage & Implements',
+      planting: 'Planting & Seeding',
+      sprayers: 'Crop Care & Sprayers',
+      harvesting: 'Harvesting & Silage',
+      trailers: 'Trailers & Handling',
+      feed: 'Feed & Livestock',
+    };
+
+    const images = Array.isArray(input.images)
+      ? input.images.map((u) => sanitizeImageUrl(String(u))).filter((u): u is string => Boolean(u))
+      : [];
+
+    if (images.length === 0) {
+      throw new Error('At least one valid equipment photo is required.');
+    }
+
+    const priceBWP = Number(input.priceBWP);
+    if (!Number.isFinite(priceBWP) || priceBWP < 0) {
+      throw new Error('Price in BWP must be a valid non-negative number.');
+    }
+
+    const year = Number(input.year) || new Date().getFullYear();
+    const slug = `${model}-${name}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48);
+
+    const id = fallbackId || `${slug || 'machinery'}-${crypto.randomBytes(2).toString('hex')}`;
+
+    const stockStatus = input.stockStatus || 'In Stock - Mmamashia';
+    const condition = input.condition === 'Certified Pre-Owned' ? 'Certified Pre-Owned' : 'Brand New';
+
+    return {
+      id,
+      name,
+      model,
+      category,
+      categoryLabel: input.categoryLabel?.trim() || categoryLabels[category] || 'Tractors',
+      condition,
+      year,
+      priceBWP: Math.round(priceBWP),
+      isPriceOnRequest: Boolean(input.isPriceOnRequest),
+      hpRating: input.hpRating ? Number(input.hpRating) : undefined,
+      hpRequired: input.hpRequired?.trim() || undefined,
+      workingWidth: input.workingWidth?.trim() || undefined,
+      capacity: input.capacity?.trim() || undefined,
+      stockStatus,
+      location: input.location?.trim() || 'No 4, Lot 28, Mmamashia, Botswana',
+      images,
+      featured: Boolean(input.featured),
+      tagline: input.tagline?.trim() || 'Heavy-Duty Agricultural Equipment for Botswana Conditions',
+      shortDescription: input.shortDescription?.trim() || `${name} (${model}) ready for dispatch across Botswana.`,
+      overview: input.overview?.trim() || input.shortDescription?.trim() || `${name} supplied and serviced by RY AGRI Botswana.`,
+      keyFeatures: Array.isArray(input.keyFeatures)
+        ? input.keyFeatures.map((f) => String(f).trim()).filter(Boolean)
+        : [],
+      idealFor: input.idealFor?.trim() || 'Commercial and emerging farms across Botswana',
+      suitableCrops: Array.isArray(input.suitableCrops)
+        ? input.suitableCrops.map((c) => String(c).trim()).filter(Boolean)
+        : undefined,
+      specs: {
+        ...(input.specs || {}),
+        warranty: input.specs?.warranty?.trim() || '1 Year RY AGRI Botswana Dealer Warranty',
+      },
+    };
+  }
+
+  async createMachinery(input: Partial<MachineryItem>): Promise<MachineryItem> {
+    return this.runSerialized(async (db) => {
+      const item = this.sanitizeMachineryInput(input);
+      db.inventory.unshift(item);
+      await this.persist(db);
+      return item;
+    });
+  }
+
+  async updateMachinery(id: string, input: Partial<MachineryItem>): Promise<MachineryItem> {
+    return this.runSerialized(async (db) => {
+      const index = db.inventory.findIndex((item) => item.id === id);
+      if (index === -1) {
+        throw new Error('Machinery listing not found.');
+      }
+      const existing = db.inventory[index];
+      const merged: Partial<MachineryItem> = {
+        ...existing,
+        ...input,
+        specs: {
+          ...existing.specs,
+          ...(input.specs || {}),
+        },
+      };
+      const updated = this.sanitizeMachineryInput(merged, existing.id);
+      db.inventory[index] = updated;
+      await this.persist(db);
+      return updated;
+    });
+  }
+
+  async deleteMachinery(id: string): Promise<void> {
+    return this.runSerialized(async (db) => {
+      const index = db.inventory.findIndex((item) => item.id === id);
+      if (index === -1) {
+        throw new Error('Machinery listing not found.');
+      }
+      db.inventory.splice(index, 1);
+      await this.persist(db);
+    });
+  }
+
+  async updateBranch(index: number, patch: Partial<BranchLocation>): Promise<BranchLocation> {
+    return this.runSerialized(async (db) => {
+      if (!Number.isInteger(index) || index < 0 || index >= db.branches.length) {
+        throw new Error('Branch index not found.');
+      }
+      const existing = db.branches[index];
+      const updated: BranchLocation = {
+        name: patch.name?.trim() || existing.name,
+        address: patch.address?.trim() || existing.address,
+        phone: patch.phone?.trim() || existing.phone,
+        mobile: patch.mobile?.trim() || existing.mobile,
+        whatsapp: patch.whatsapp?.trim() || existing.whatsapp,
+        email: patch.email?.trim() || existing.email,
+        hours: patch.hours?.trim() || existing.hours,
+        facilities: patch.facilities?.trim() || existing.facilities,
+        isHQ: typeof patch.isHQ === 'boolean' ? patch.isHQ : existing.isHQ,
+      };
+      db.branches[index] = updated;
+      await this.persist(db);
+      return updated;
+    });
+  }
+
+  // Customer Inquiries & Service Requests
+  async listInquiries(): Promise<CustomerInquiryRecord[]> {
+    const db = await this.ensureInitialized();
+    return [...db.inquiries].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createInquiry(input: InquiryFormData): Promise<CustomerInquiryRecord> {
+    const fullName = (input.fullName || '').trim();
+    const phone = (input.phone || '').trim();
+    const district = (input.district || '').trim();
+    if (fullName.length < 2 || phone.length < 6 || !district) {
+      throw new Error('Full name, phone number, and district are required.');
+    }
+
+    return this.runSerialized(async (db) => {
+      const matched = input.machineryId
+        ? db.inventory.find((item) => item.id === input.machineryId)
+        : undefined;
+      const now = new Date().toISOString();
+      const refNum = crypto.randomInt(1000, 9999);
+      const record: CustomerInquiryRecord = {
+        id: crypto.randomUUID(),
+        referenceId: `RY-BW-${new Date().getFullYear()}-${refNum}`,
+        fullName: fullName.slice(0, 120),
+        phone: phone.slice(0, 40),
+        email: (input.email || '').trim().slice(0, 120),
+        district: district.slice(0, 100),
+        farmingType: input.farmingType || 'Commercial Arable',
+        machineryId: matched?.id || input.machineryId || '',
+        machineryName: matched?.name || (input.machineryName || '').trim().slice(0, 140),
+        inquiryType: input.inquiryType || 'Instant Price Quote',
+        notes: (input.notes || '').trim().slice(0, 2000),
+        status: 'New',
+        assignedTo: '',
+        internalNotes: '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.inquiries.unshift(record);
+      await this.persist(db);
+      return record;
+    });
+  }
+
+  async updateInquiry(
+    id: string,
+    patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string }
+  ): Promise<CustomerInquiryRecord> {
+    const validStatuses = new Set<InquiryStatus>(['New', 'Contacted', 'Quoted', 'Won', 'Archived']);
+    return this.runSerialized(async (db) => {
+      const record = db.inquiries.find((item) => item.id === id);
+      if (!record) {
+        throw new Error('Customer inquiry not found.');
+      }
+      if (patch.status && validStatuses.has(patch.status)) {
+        record.status = patch.status;
+      }
+      if (patch.assignedTo !== undefined) {
+        record.assignedTo = patch.assignedTo.trim().slice(0, 80);
+      }
+      if (patch.internalNotes !== undefined) {
+        record.internalNotes = patch.internalNotes.trim().slice(0, 2000);
+      }
+      record.updatedAt = new Date().toISOString();
+      await this.persist(db);
+      return record;
+    });
+  }
+
+  async listServiceRequests(): Promise<ServiceRequestRecord[]> {
+    const db = await this.ensureInitialized();
+    return [...db.serviceRequests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createServiceRequest(input: ServiceRequestPayload): Promise<ServiceRequestRecord> {
+    const name = (input.name || '').trim();
+    const phone = (input.phone || '').trim();
+    const district = (input.district || '').trim();
+    if (name.length < 2 || phone.length < 6 || !district) {
+      throw new Error('Contact name, phone number, and district are required.');
+    }
+
+    return this.runSerialized(async (db) => {
+      const now = new Date().toISOString();
+      const refNum = crypto.randomInt(1000, 9999);
+      const record: ServiceRequestRecord = {
+        id: crypto.randomUUID(),
+        referenceId: `RY-SRV-${new Date().getFullYear()}-${refNum}`,
+        name: name.slice(0, 120),
+        phone: phone.slice(0, 40),
+        district: district.slice(0, 100),
+        machineModel: (input.machineModel || '').trim().slice(0, 120),
+        serviceType: (input.serviceType || 'Scheduled Field Service').trim().slice(0, 140),
+        description: (input.description || '').trim().slice(0, 2000),
+        status: 'New',
+        assignedTechnician: '',
+        internalNotes: '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.serviceRequests.unshift(record);
+      await this.persist(db);
+      return record;
+    });
+  }
+
+  async updateServiceRequest(
+    id: string,
+    patch: { status?: ServiceRequestStatus; assignedTechnician?: string; internalNotes?: string }
+  ): Promise<ServiceRequestRecord> {
+    const validStatuses = new Set<ServiceRequestStatus>(['New', 'Dispatched', 'Completed', 'Cancelled']);
+    return this.runSerialized(async (db) => {
+      const record = db.serviceRequests.find((item) => item.id === id);
+      if (!record) {
+        throw new Error('Service request not found.');
+      }
+      if (patch.status && validStatuses.has(patch.status)) {
+        record.status = patch.status;
+      }
+      if (patch.assignedTechnician !== undefined) {
+        record.assignedTechnician = patch.assignedTechnician.trim().slice(0, 80);
+      }
+      if (patch.internalNotes !== undefined) {
+        record.internalNotes = patch.internalNotes.trim().slice(0, 2000);
+      }
+      record.updatedAt = new Date().toISOString();
+      await this.persist(db);
+      return record;
+    });
+  }
+}

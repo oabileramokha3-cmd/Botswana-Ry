@@ -1,16 +1,18 @@
 import React from 'react';
-import { 
-  ArrowRight, 
-  ShieldCheck, 
-  Wrench, 
-  Award, 
-  MapPin, 
+import {
+  ArrowRight,
+  ShieldCheck,
+  Wrench,
+  Award,
+  MapPin,
   FileCheck,
   Search,
   CheckCircle2,
-  Sparkles
+  MessageCircle,
+  Facebook,
 } from 'lucide-react';
 import { MachineryCategory } from '../types';
+import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
 
 interface HeroProps {
   onSearchSubmit: (query: string, category: MachineryCategory) => void;
@@ -38,6 +40,7 @@ export const Hero: React.FC<HeroProps> = ({
         <img
           src="https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=2000&q=85"
           alt="Modern heavy tractor working Botswana farmland"
+          referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center opacity-30 mix-blend-luminosity scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#090a0d] via-[#090a0d]/90 to-transparent"></div>
@@ -50,14 +53,22 @@ export const Hero: React.FC<HeroProps> = ({
         <div className="grid lg:grid-cols-12 gap-10 items-center">
           {/* Main Hero Copy */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Dealer Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#1d1212] border border-red-900/60 text-red-400 text-xs font-semibold tracking-wide uppercase">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-              RY AGRI BOTSWANA &middot; OFFICIAL AGRICULTURAL EQUIPMENT
+            {/* Official Brand Lockup & Tagline */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold tracking-wide text-red-300">
+              <div className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
+                <img
+                  src={RY_AGRI_CONTACT.logoUrl}
+                  alt="RY AGRI Botswana"
+                  className="h-7 w-auto rounded-full bg-white p-0.5 shrink-0"
+                />
+                <span>{RY_AGRI_CONTACT.companyName}</span>
+              </div>
+              <span aria-hidden="true" className="hidden sm:inline text-red-500">&middot;</span>
+              <span className="text-gray-300">{RY_AGRI_CONTACT.tagline}</span>
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.1] font-heading">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.1] font-heading [text-wrap:balance]">
               BUILT FOR <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-red-600 to-rose-400">BOTSWANA’S EARTH.</span>
               <br />
               POWERED BY RY AGRI.
@@ -65,35 +76,47 @@ export const Hero: React.FC<HeroProps> = ({
 
             {/* Sub-headline */}
             <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
-              Equipping Botswana’s commercial and communal farmers with high-torque tractors, heavy disc ploughs, precision planters, boom sprayers, and combine harvesters. Complete with on-farm mobile servicing and CEDA &amp; NDB finance readiness.
+              One-stop service of agricultural machinery from {RY_AGRI_CONTACT.address}. Equipping Botswana’s farmers with tractors, combine harvesters, planters, balers, boom sprayers, hammer mills, and water pumps — backed by CEDA &amp; NDB finance readiness.
             </p>
 
             {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2">
               <button
+                type="button"
                 onClick={onExploreClick}
-                className="px-6 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer hover:translate-y-[-1px] active:translate-y-[1px]"
+                className="px-6 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer hover:translate-y-[-1px] active:translate-y-[1px] whitespace-nowrap"
               >
                 <span>View Machinery Inventory</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
+              <a
+                href={buildWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2 shadow-lg shadow-emerald-950/40 transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span className="tabular-nums">WhatsApp {RY_AGRI_CONTACT.whatsappDisplay}</span>
+              </a>
+
               <button
+                type="button"
                 onClick={onFinanceClick}
-                className="px-5 py-3.5 rounded-lg bg-[#161821] hover:bg-[#1f222d] text-white border border-[#2b303d] font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-5 py-3.5 rounded-lg bg-[#161821] hover:bg-[#1f222d] text-white border border-[#2b303d] font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FileCheck className="w-4 h-4 text-red-400" />
-                <span>CEDA &amp; NDB Finance Calculator</span>
+                <span>CEDA &amp; NDB Finance</span>
               </button>
             </div>
 
             {/* Key Value Propositions */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-[#1e222d] text-xs">
               <div className="flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-white">2-Year Warranty</div>
-                  <div className="text-gray-400 text-[11px]">Comprehensive coverage</div>
+                  <div className="font-bold text-white">Mmamashia HQ</div>
+                  <div className="text-gray-400 text-[11px]">No 4, Lot 28, Mmamashia</div>
                 </div>
               </div>
 
@@ -113,13 +136,18 @@ export const Hero: React.FC<HeroProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <a
+                href={RY_AGRI_CONTACT.facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-2 group"
+              >
+                <Facebook className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-white">Strategic Depots</div>
-                  <div className="text-gray-400 text-[11px]">Gaborone &amp; Pandamatenga</div>
+                  <div className="font-bold text-white group-hover:text-blue-300 transition-colors">13.8K+ Farmers</div>
+                  <div className="text-gray-400 text-[11px]">Follow RY AGRI Botswana</div>
                 </div>
-              </div>
+              </a>
             </div>
           </div>
 
@@ -175,7 +203,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <div className="bg-[#181a23] p-3 rounded-lg border border-[#232734] text-xs text-gray-300 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>In-Stock in Gaborone &amp; Pandamatenga</span>
+                    <span>In-Stock in Mmamashia &amp; Pandamatenga</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />

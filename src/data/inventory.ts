@@ -1,4 +1,4 @@
-import { MachineryItem } from '../types';
+import type { MachineryItem } from '../types/index.ts';
 
 export const INVENTORY_ITEMS: MachineryItem[] = [
   {
@@ -11,8 +11,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     year: 2026,
     priceBWP: 890000,
     hpRating: 185,
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1200&q=80',
       'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
@@ -104,8 +104,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     year: 2026,
     priceBWP: 385000,
     hpRating: 85,
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1200&q=80',
       'https://images.unsplash.com/photo-1530267981375-f0de937f5f13?auto=format&fit=crop&w=1200&q=80',
@@ -194,8 +194,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     priceBWP: 115000,
     hpRequired: '110 - 150 HP',
     workingWidth: '1.75m',
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1200&q=80',
       'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
@@ -269,8 +269,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     priceBWP: 88000,
     hpRequired: '120 - 170 HP',
     workingWidth: '2.5m',
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
     ],
@@ -304,8 +304,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     hpRequired: '75 - 110 HP',
     workingWidth: '2.8m - 3.6m',
     capacity: '4 x 45L Seed + 2 x 280L Fertilizer',
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1200&q=80',
       'https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1200&q=80',
@@ -415,8 +415,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     year: 2026,
     priceBWP: 235000,
     hpRequired: '60 - 90 HP',
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
       'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1200&q=80',
@@ -451,8 +451,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     priceBWP: 110000,
     hpRequired: '75+ HP',
     capacity: '8 Tonne Payload (9.5 m³)',
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1530267981375-f0de937f5f13?auto=format&fit=crop&w=1200&q=80',
     ],
@@ -486,8 +486,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     priceBWP: 52000,
     hpRequired: '45 - 80 HP',
     capacity: '3.5 Tonnes per hour',
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1200&q=80',
     ],
@@ -519,8 +519,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     year: 2024,
     priceBWP: 540000,
     hpRating: 165,
-    stockStatus: 'In Stock - Gaborone',
-    location: 'Plot 20562, Gaborone West Showroom',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: [
       'https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1200&q=80',
       'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
@@ -553,14 +553,14 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
 
 export const BOTSWANA_BRANCHES = [
   {
-    name: 'Gaborone Head Office & Central Showroom',
-    address: 'Plot 20562, Broadhurst / Gaborone West Industrial, Gaborone',
-    phone: '+267 395 1200',
-    mobile: '+267 72 345 678',
-    whatsapp: '+267 72 345 678',
-    email: 'sales@ryagri-botswana.co.bw',
+    name: 'Mmamashia Head Office & Central Showroom',
+    address: 'No 4, Lot 28, Mmamashia, Botswana',
+    phone: '+267 396 0357',
+    mobile: '+267 74 448 655',
+    whatsapp: '+267 74 448 655',
+    email: 'Adminbw@ryagri.com',
     hours: 'Mon - Fri: 07:30 - 17:00 | Sat: 08:00 - 13:00',
-    facilities: 'Full Showroom, 8-Bay Heavy Workshop, Central Spare Parts Warehouse, Training Yard',
+    facilities: 'One-Stop Agricultural Machinery Hub, Full Showroom, Heavy Workshop, Spare Parts Warehouse',
     isHQ: true
   },
   {
@@ -569,7 +569,7 @@ export const BOTSWANA_BRANCHES = [
     phone: '+267 623 2040',
     mobile: '+267 71 889 900',
     whatsapp: '+267 71 889 900',
-    email: 'panda@ryagri-botswana.co.bw',
+    email: 'Adminbw@ryagri.com',
     hours: 'Mon - Sat: 07:00 - 18:00 (Harvest Season 24/7 Hotline)',
     facilities: 'Grain Harvester Depot, Heavy Tillage Centre, Mobile Field Service Fleet, Rapid Spares Dispatch',
     isHQ: false
@@ -580,7 +580,7 @@ export const BOTSWANA_BRANCHES = [
     phone: '+267 241 5560',
     mobile: '+267 74 123 456',
     whatsapp: '+267 74 123 456',
-    email: 'francistown@ryagri-botswana.co.bw',
+    email: 'Adminbw@ryagri.com',
     hours: 'Mon - Fri: 08:00 - 17:00 | Sat: 08:00 - 12:30',
     facilities: 'Implement Yard, Tractor Sales, Oil & Filter Depot, Mobile Field Unit',
     isHQ: false
@@ -591,7 +591,7 @@ export const BOTSWANA_BRANCHES = [
     phone: '+267 659 6300',
     mobile: '+267 75 998 877',
     whatsapp: '+267 75 998 877',
-    email: 'ghanzi@ryagri-botswana.co.bw',
+    email: 'Adminbw@ryagri.com',
     hours: 'Mon - Fri: 08:00 - 17:00',
     facilities: 'Hay Balers, Fodder Processing, Livestock Trailers, Field Diagnostic Service',
     isHQ: false

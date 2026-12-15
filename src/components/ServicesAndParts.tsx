@@ -12,13 +12,17 @@ import {
   CalendarCheck
 } from 'lucide-react';
 import { BOTSWANA_DISTRICTS } from '../data/inventory';
+import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import { submitServiceRequest } from '../services/api';
 
 interface ServicesAndPartsProps {
   onSuccessToast: (msg: string) => void;
 }
 
 export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToast }) => {
-  const [formSubmitted, setFormSubmitted] = useState(false);
+  const [formSubmittedRef, setFormSubmittedRef] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -28,10 +32,23 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
     description: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormSubmitted(true);
-    onSuccessToast('Service Request Dispatched! An RY AGRI mobile field coordinator will call you to confirm technician ETA.');
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await submitServiceRequest(formData);
+      setFormSubmittedRef(result.referenceId);
+      onSuccessToast(
+        `Service Request ${result.referenceId} registered! An RY AGRI mobile field coordinator will call you shortly.`
+      );
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : 'Unable to register service request.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -117,28 +134,47 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
                 Our workshop manager will review your location and assign the nearest mobile vehicle.
               </p>
             </div>
-            <div className="text-xs font-semibold text-red-400 flex items-center gap-1.5">
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span>Workshop Desk: +267 395 1200</span>
+            <div className="text-xs font-semibold text-red-400 flex flex-wrap items-center gap-3">
+              <a href={RY_AGRI_CONTACT.phoneHref} className="flex items-center gap-1.5 hover:underline tabular-nums">
+                <PhoneCall className="w-3.5 h-3.5" />
+                <span>Workshop Desk: {RY_AGRI_CONTACT.phoneDisplay}</span>
+              </a>
+              <a
+                href={buildWhatsAppUrl('Hello RY AGRI Botswana, I need mobile field service or spare parts assistance.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-400 hover:underline tabular-nums"
+              >
+                WA: {RY_AGRI_CONTACT.whatsappDisplay}
+              </a>
             </div>
           </div>
 
-          {formSubmitted ? (
+          {formSubmittedRef ? (
             <div className="text-center py-8 space-y-3 bg-[#191d28] rounded-xl border border-emerald-900/60 p-6">
               <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
               <h4 className="text-lg font-bold text-white">Service Request Registered</h4>
+              <p className="text-xs text-red-400 font-mono font-bold">
+                Reference: {formSubmittedRef}
+              </p>
               <p className="text-xs text-gray-300 max-w-md mx-auto">
-                Thank you, {formData.name}. Our Gaborone / Pandamatenga mobile service coordinator will call you back shortly at <strong>{formData.phone}</strong> with estimated technician travel time.
+                Thank you, {formData.name}. Our Mmamashia / Pandamatenga mobile service coordinator will call you back shortly at <strong>{formData.phone}</strong> with estimated technician travel time.
               </p>
               <button
-                onClick={() => setFormSubmitted(false)}
-                className="mt-4 px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold"
+                type="button"
+                onClick={() => setFormSubmittedRef(null)}
+                className="mt-4 px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer"
               >
                 Submit Another Service Request
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {submitError && (
+                <div className="sm:col-span-2 p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 text-xs font-semibold">
+                  {submitError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-gray-300 mb-1">
                   Full Name / Farm Name *
@@ -228,10 +264,11 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
               <div className="sm:col-span-2 pt-2">
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm tracking-wide shadow-md shadow-red-950/60 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  disabled={submitting}
+                  className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-sm tracking-wide shadow-md shadow-red-950/60 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Dispatch Mobile Service Request</span>
+                  <span>{submitting ? 'Sending Dispatch...' : 'Dispatch Mobile Service Request'}</span>
                 </button>
               </div>
             </form>

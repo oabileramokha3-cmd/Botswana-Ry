@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
-import { 
-  Phone, 
-  MapPin, 
-  Clock, 
-  Menu, 
-  X, 
-  Scale, 
-  FileText, 
-  ShieldCheck, 
-  Wrench, 
+import {
+  Phone,
+  MapPin,
+  Menu,
+  X,
+  Scale,
+  FileText,
+  ShieldCheck,
   ChevronRight,
   MessageCircle,
-  Truck
+  Truck,
+  Facebook,
 } from 'lucide-react';
 import { BOTSWANA_BRANCHES } from '../data/inventory';
-import { MachineryItem } from '../types';
+import type { BranchLocation, MachineryItem } from '../types';
+import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
 
 interface HeaderProps {
+  branches?: BranchLocation[];
   onNavigate: (sectionId: string) => void;
   comparedItems: MachineryItem[];
   onOpenCompare: () => void;
@@ -24,6 +25,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  branches = BOTSWANA_BRANCHES,
   onNavigate,
   comparedItems,
   onOpenCompare,
@@ -42,131 +44,160 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Top Banner Bar */}
       <div className="bg-[#590d0d] text-white border-b border-[#7f1d1d] text-xs py-1.5 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-4 flex-wrap">
+          <div className="hidden sm:flex items-center gap-4 flex-wrap">
             <span className="flex items-center gap-1.5 font-medium text-red-100">
               <ShieldCheck className="w-3.5 h-3.5 text-red-300" />
-              Official Agricultural Equipment Dealer &middot; Botswana
+              {RY_AGRI_CONTACT.tagline} &middot; Mmamashia
             </span>
-            <span className="hidden md:inline-block text-red-300">|</span>
-            <span className="hidden md:flex items-center gap-1.5 text-red-100">
+            <span className="hidden lg:inline-block text-red-300">|</span>
+            <span className="hidden lg:flex items-center gap-1.5 text-red-100">
               <Truck className="w-3.5 h-3.5 text-red-300" />
               Nationwide Delivery to Lands &amp; Cattle Posts
             </span>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-semibold">
-            <a 
-              href="tel:+2673951200" 
-              className="flex items-center gap-1 text-white hover:text-red-200 transition-colors"
+          <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3 sm:gap-4 text-xs font-semibold">
+            <a
+              href={RY_AGRI_CONTACT.phoneHref}
+              className="flex items-center gap-1 text-white hover:text-red-200 transition-colors whitespace-nowrap"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Gaborone:</span> +267 395 1200
+              <span className="hidden md:inline">Office:</span>
+              <span className="tabular-nums">{RY_AGRI_CONTACT.phoneDisplay}</span>
             </a>
-            <span className="text-red-300">|</span>
-            <a 
-              href="https://wa.me/26772345678?text=Hello%20RY%20AGRI%20Botswana%2C%20I%20would%20like%20to%20inquire%20about%20agricultural%20machinery." 
-              target="_blank" 
+            <span className="text-red-300" aria-hidden="true">|</span>
+            <a
+              href={buildWhatsAppUrl()}
+              target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-emerald-300 hover:text-emerald-200 transition-colors"
+              className="flex items-center gap-1 text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp Sales</span>
+              <span className="tabular-nums">WhatsApp: {RY_AGRI_CONTACT.whatsappDisplay}</span>
+            </a>
+            <span className="hidden sm:inline text-red-300" aria-hidden="true">|</span>
+            <a
+              href={RY_AGRI_CONTACT.facebookUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="RY AGRI Botswana on Facebook"
+              className="hidden sm:flex items-center gap-1 text-red-100 hover:text-white transition-colors whitespace-nowrap"
+            >
+              <Facebook className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Facebook</span>
             </a>
           </div>
         </div>
       </div>
 
       {/* Main Header Navigation */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-8">
         {/* Brand Logo */}
-        <div 
-          onClick={() => handleNavClick('hero')} 
-          className="flex items-center gap-3 cursor-pointer group select-none"
+        <button
+          type="button"
+          onClick={() => handleNavClick('hero')}
+          className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none text-left min-w-0 shrink"
+          aria-label="RY AGRI Botswana Home"
         >
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-gradient-to-br from-[#dc2626] via-[#991b1b] to-[#7f1d1d] flex items-center justify-center shadow-lg shadow-red-950/60 border border-red-500/30 group-hover:border-red-400 transition-all">
-            <span className="font-display text-2xl font-bold tracking-wider text-white">RY</span>
+          <div className="h-8 sm:h-11 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded-full bg-white flex items-center justify-center shadow-lg shadow-red-950/60 border border-red-500/40 group-hover:scale-[1.03] transition-transform shrink-0">
+            <img
+              src={RY_AGRI_CONTACT.logoUrl}
+              alt="RY AGRI Botswana Logo"
+              className="h-full w-auto object-contain rounded-full"
+            />
           </div>
-          <div className="flex flex-col">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl sm:text-2xl font-black tracking-tight text-white font-heading">
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-baseline gap-1 sm:gap-1.5 whitespace-nowrap">
+              <span className="text-base sm:text-2xl font-black tracking-tight text-white font-heading">
                 RY AGRI
               </span>
-              <span className="text-xs uppercase tracking-widest font-bold text-red-500">
+              <span className="text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest font-bold text-red-500">
                 BOTSWANA
               </span>
             </div>
-            <span className="text-[10px] text-gray-400 font-medium tracking-wide">
-              Machinery &middot; Implements &middot; Field Service
+            <span className="hidden sm:block text-[10px] text-gray-400 font-medium tracking-wide whitespace-nowrap">
+              No 4, Lot 28, Mmamashia &middot; Field Service
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Desktop Navigation Links */}
         <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-300">
-          <button 
-            onClick={() => handleNavClick('inventory')} 
-            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all"
+          <button
+            type="button"
+            onClick={() => handleNavClick('inventory')}
+            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all whitespace-nowrap shrink-0"
           >
             Machinery Inventory
           </button>
-          
-          <button 
-            onClick={() => handleNavClick('implements')} 
-            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all"
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('implements')}
+            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all whitespace-nowrap shrink-0"
           >
             Farming Implements
           </button>
 
-          <button 
-            onClick={() => handleNavClick('finance')} 
-            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all flex items-center gap-1.5"
+          <button
+            type="button"
+            onClick={() => handleNavClick('finance')}
+            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all whitespace-nowrap shrink-0"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
             CEDA / NDB Finance
           </button>
 
-          <button 
-            onClick={() => handleNavClick('service-parts')} 
-            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all"
+          <button
+            type="button"
+            onClick={() => handleNavClick('service-parts')}
+            className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all whitespace-nowrap shrink-0"
           >
-            Parts &amp; Field Service
+            Parts &amp; Service
           </button>
 
           {/* Depots Dropdown */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setBranchesDropdownOpen(!branchesDropdownOpen)}
               onMouseEnter={() => setBranchesDropdownOpen(true)}
-              className="hover:text-white transition-colors cursor-pointer py-1 flex items-center gap-1"
+              className="hover:text-white transition-colors cursor-pointer py-1 flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <MapPin className="w-3.5 h-3.5 text-red-500" />
               Depots
             </button>
 
             {branchesDropdownOpen && (
-              <div 
+              <div
                 onMouseLeave={() => setBranchesDropdownOpen(false)}
                 className="absolute top-full left-0 mt-2 w-72 bg-[#12141a] border border-[#2b303d] rounded-xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-1"
               >
                 <div className="px-3 py-2 border-b border-gray-800 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
                   RY AGRI Botswana Locations
                 </div>
-                {BOTSWANA_BRANCHES.map((b, i) => (
-                  <div 
-                    key={i} 
-                    className="p-2.5 rounded-lg hover:bg-[#1c202a] transition-colors cursor-pointer text-left"
+                {branches.map((b, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    className="w-full p-2.5 rounded-lg hover:bg-[#1c202a] transition-colors cursor-pointer text-left"
                     onClick={() => {
                       setBranchesDropdownOpen(false);
                       handleNavClick('locations');
                     }}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-xs text-white">{b.name}</span>
-                      {b.isHQ && <span className="text-[9px] bg-red-950 text-red-400 border border-red-800 px-1.5 py-0.5 rounded">HQ</span>}
+                      {b.isHQ && (
+                        <span className="text-[9px] bg-red-950 text-red-400 border border-red-800 px-1.5 py-0.5 rounded shrink-0">
+                          HQ
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-gray-400 truncate mt-0.5">{b.address}</p>
-                    <p className="text-[11px] text-red-400 font-medium mt-0.5">{b.phone}</p>
-                  </div>
+                    <p className="text-[11px] text-red-400 font-medium mt-0.5 tabular-nums">
+                      {b.phone} &middot; WA {b.whatsapp}
+                    </p>
+                  </button>
                 ))}
               </div>
             )}
@@ -174,12 +205,13 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {/* Comparison Tray Button */}
           {comparedItems.length > 0 && (
             <button
+              type="button"
               onClick={onOpenCompare}
-              className="relative hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#181b22] border border-[#303645] text-xs font-semibold text-white hover:border-red-500 transition-colors"
+              className="relative hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#181b22] border border-[#303645] text-xs font-semibold text-white hover:border-red-500 transition-colors whitespace-nowrap"
             >
               <Scale className="w-4 h-4 text-red-500" />
               <span>Compare</span>
@@ -191,17 +223,19 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Request Quote Button */}
           <button
+            type="button"
             onClick={onOpenQuickQuote}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-red-950/40 border border-red-500/40 transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white text-[11px] sm:text-sm font-bold shadow-md shadow-red-950/40 border border-red-500/40 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Request Quote</span>
           </button>
 
           {/* Mobile Menu Button */}
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-lg bg-[#14161d] text-gray-300 hover:text-white border border-[#262a35]"
+            className="lg:hidden p-1.5 sm:p-2 rounded-lg bg-[#14161d] text-gray-300 hover:text-white border border-[#262a35] shrink-0"
             aria-label="Toggle Navigation Menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -214,6 +248,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="lg:hidden bg-[#0d0f14] border-b border-[#242834] px-4 pt-3 pb-6 space-y-4">
           <div className="space-y-1">
             <button
+              type="button"
               onClick={() => handleNavClick('inventory')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
@@ -221,6 +256,7 @@ export const Header: React.FC<HeaderProps> = ({
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button
+              type="button"
               onClick={() => handleNavClick('implements')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
@@ -228,6 +264,7 @@ export const Header: React.FC<HeaderProps> = ({
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button
+              type="button"
               onClick={() => handleNavClick('finance')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-[#1a1d26] flex items-center justify-between"
             >
@@ -235,6 +272,7 @@ export const Header: React.FC<HeaderProps> = ({
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button
+              type="button"
               onClick={() => handleNavClick('service-parts')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
@@ -242,13 +280,15 @@ export const Header: React.FC<HeaderProps> = ({
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button
+              type="button"
               onClick={() => handleNavClick('locations')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
-              <span>Branches (Gaborone, Pandamatenga, Francistown, Ghanzi)</span>
+              <span>Branches (Mmamashia, Pandamatenga, Francistown, Ghanzi)</span>
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button
+              type="button"
               onClick={() => handleNavClick('faq')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
@@ -259,6 +299,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {comparedItems.length > 0 && (
             <button
+              type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenCompare();
@@ -272,12 +313,34 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="pt-3 border-t border-[#222530] text-xs text-gray-400 space-y-2">
             <div className="flex items-center gap-2">
-              <MapPin className="w-3.5 h-3.5 text-red-500" />
-              <span>Gaborone HQ: Plot 20562, Gaborone West Industrial</span>
+              <MapPin className="w-3.5 h-3.5 text-red-500 shrink-0" />
+              <span>HQ: {RY_AGRI_CONTACT.address}</span>
             </div>
             <div className="flex items-center gap-2">
-              <Phone className="w-3.5 h-3.5 text-red-500" />
-              <span>Direct Phone: +267 395 1200 / +267 72 345 678</span>
+              <Phone className="w-3.5 h-3.5 text-red-500 shrink-0" />
+              <span>
+                Phone: {RY_AGRI_CONTACT.phoneDisplay} / WhatsApp: {RY_AGRI_CONTACT.whatsappDisplay}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href={buildWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp {RY_AGRI_CONTACT.whatsappDisplay}</span>
+              </a>
+              <a
+                href={RY_AGRI_CONTACT.facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1877F2]/20 border border-[#1877F2]/40 text-blue-300 font-semibold text-xs"
+              >
+                <Facebook className="w-3.5 h-3.5" />
+                <span>Facebook Page</span>
+              </a>
             </div>
           </div>
         </div>

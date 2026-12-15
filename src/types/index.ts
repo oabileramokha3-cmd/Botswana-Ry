@@ -11,6 +11,7 @@ export type MachineryCategory =
 export type MachineryCondition = 'All' | 'Brand New' | 'Certified Pre-Owned';
 
 export type BotswanaLocation = 
+  | 'Mmamashia HQ'
   | 'Gaborone HQ'
   | 'Francistown Depot'
   | 'Pandamatenga Agricultural Hub'
@@ -31,7 +32,7 @@ export interface MachineryItem {
   hpRequired?: string; // e.g. "80 - 120 HP" for implements
   workingWidth?: string; // e.g. "4.2m"
   capacity?: string; // e.g. "1,200 Litres", "8 Tonne"
-  stockStatus: 'In Stock - Gaborone' | 'In Stock - Pandamatenga' | 'In Stock - Francistown' | 'Arriving Soon' | 'Built to Order';
+  stockStatus: 'In Stock - Mmamashia' | 'In Stock - Gaborone' | 'In Stock - Pandamatenga' | 'In Stock - Francistown' | 'Arriving Soon' | 'Built to Order';
   location: string;
   images: string[];
   featured: boolean;
@@ -86,3 +87,63 @@ export interface InquiryFormData {
   inquiryType: 'Instant Price Quote' | 'CEDA / NDB Pro-Forma Invoice' | 'Book a Farm Demonstration' | 'Spare Parts & Attachments' | 'Trade-in Consultation';
   notes: string;
 }
+
+export interface BranchLocation {
+  name: string;
+  address: string;
+  phone: string;
+  mobile: string;
+  whatsapp: string;
+  email: string;
+  hours: string;
+  facilities: string;
+  isHQ: boolean;
+}
+
+export type PortalRole = 'owner' | 'staff';
+
+export interface PortalUserPublic {
+  id: string;
+  username: string;
+  displayName: string;
+  role: PortalRole;
+  branch: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+}
+
+export type InquiryStatus = 'New' | 'Contacted' | 'Quoted' | 'Won' | 'Archived';
+
+export interface CustomerInquiryRecord extends InquiryFormData {
+  id: string;
+  referenceId: string;
+  status: InquiryStatus;
+  assignedTo: string;
+  internalNotes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ServiceRequestStatus = 'New' | 'Dispatched' | 'Completed' | 'Cancelled';
+
+export interface ServiceRequestPayload {
+  name: string;
+  phone: string;
+  district: string;
+  machineModel: string;
+  serviceType: string;
+  description: string;
+}
+
+export interface ServiceRequestRecord extends ServiceRequestPayload {
+  id: string;
+  referenceId: string;
+  status: ServiceRequestStatus;
+  assignedTechnician: string;
+  internalNotes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
