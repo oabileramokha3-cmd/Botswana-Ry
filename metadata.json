@@ -1,0 +1,8 @@
+{
+  "name": "Remix RY AGRI Botswana - Agricultural Machinery \u0026 Farming Equipment",
+  "description": "Botswana\u0027s premier supplier of modern tractors, farming implements, harvesters, and agricultural machinery with nationwide parts and mobile field service.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
