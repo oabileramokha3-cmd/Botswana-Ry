@@ -27,7 +27,10 @@ export interface StoredPortalUser extends PortalUserPublic {
   passwordHash: string;
 }
 
+const CATALOG_VERSION = 'ryagri-2026-v1';
+
 interface PortalDatabase {
+  catalogVersion?: string;
   users: StoredPortalUser[];
   inventory: MachineryItem[];
   branches: BranchLocation[];
@@ -44,6 +47,14 @@ function cloneSeed<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+function isCustomUserListing(item: MachineryItem): boolean {
+  const imgs = Array.isArray(item.images) ? item.images : [];
+  if (imgs.some((u) => typeof u === 'string' && u.includes('images.unsplash.com'))) {
+    return false;
+  }
+  return imgs.some((u) => typeof u === 'string' && u.startsWith('/uploads/'));
+}
+
 export class PortalStore {
   private readonly dbFilePath: string;
   private writeQueue: Promise<unknown>;
@@ -57,12 +68,46 @@ export class PortalStore {
     try {
       const content = await fs.readFile(this.dbFilePath, 'utf8');
       const parsed = JSON.parse(content) as Partial<PortalDatabase>;
+      const existingUsers = Array.isArray(parsed.users) ? parsed.users : [];
+      const existingInventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
+      const existingBranches = Array.isArray(parsed.branches) ? parsed.branches : [];
+      const existingInquiries = Array.isArray(parsed.inquiries) ? parsed.inquiries : [];
+      const existingServiceRequests = Array.isArray(parsed.serviceRequests)
+        ? parsed.serviceRequests
+        : [];
+
+      const hasLegacyUnsplash = existingInventory.some((item) =>
+        Array.isArray(item.images) &&
+        item.images.some((url) => typeof url === 'string' && url.includes('images.unsplash.com'))
+      );
+
+      if (parsed.catalogVersion !== CATALOG_VERSION || hasLegacyUnsplash) {
+        const preservedCustomItems = existingInventory.filter(isCustomUserListing);
+        const migratedBranches =
+          existingBranches.length > 0 &&
+          existingBranches.some((b) => b.mobile === '+267 7444 8655' || b.whatsapp === '+267 7444 8655')
+            ? existingBranches
+            : cloneSeed(BOTSWANA_BRANCHES);
+
+        const migrated: PortalDatabase = {
+          catalogVersion: CATALOG_VERSION,
+          users: existingUsers,
+          inventory: [...preservedCustomItems, ...cloneSeed(INVENTORY_ITEMS)],
+          branches: migratedBranches,
+          inquiries: existingInquiries,
+          serviceRequests: existingServiceRequests,
+        };
+        await this.persist(migrated);
+        return migrated;
+      }
+
       return {
-        users: Array.isArray(parsed.users) ? parsed.users : [],
-        inventory: Array.isArray(parsed.inventory) ? parsed.inventory : cloneSeed(INVENTORY_ITEMS),
-        branches: Array.isArray(parsed.branches) ? parsed.branches : cloneSeed(BOTSWANA_BRANCHES),
-        inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
-        serviceRequests: Array.isArray(parsed.serviceRequests) ? parsed.serviceRequests : [],
+        catalogVersion: CATALOG_VERSION,
+        users: existingUsers,
+        inventory: existingInventory.length > 0 ? existingInventory : cloneSeed(INVENTORY_ITEMS),
+        branches: existingBranches.length > 0 ? existingBranches : cloneSeed(BOTSWANA_BRANCHES),
+        inquiries: existingInquiries,
+        serviceRequests: existingServiceRequests,
       };
     } catch (error) {
       const code = (error as NodeJS.ErrnoException)?.code;
@@ -70,6 +115,7 @@ export class PortalStore {
         throw error;
       }
       const initial: PortalDatabase = {
+        catalogVersion: CATALOG_VERSION,
         users: [],
         inventory: cloneSeed(INVENTORY_ITEMS),
         branches: cloneSeed(BOTSWANA_BRANCHES),
@@ -119,7 +165,7 @@ export class PortalStore {
     return db.users.find((u) => normalizeUsername(u.username) === normalized) ?? null;
   }
 
-  async bootstrapOwner(input: {
+  async registerInitialOwner(input: {
     username: string;
     displayName: string;
     password: string;
@@ -148,7 +194,7 @@ export class PortalStore {
         active: true,
         createdAt: now,
         updatedAt: now,
-        createdBy: 'first-run-setup',
+        createdBy: 'cli-provisioning',
         passwordHash: await hashPassword(input.password),
       };
       db.users.push(user);
@@ -332,6 +378,7 @@ export class PortalStore {
 
     const validCategories = new Set([
       'tractors',
+      'loaders',
       'tillage',
       'planting',
       'sprayers',
@@ -345,12 +392,13 @@ export class PortalStore {
 
     const categoryLabels: Record<string, string> = {
       tractors: 'Tractors',
+      loaders: 'Loaders & Excavators',
       tillage: 'Tillage & Implements',
       planting: 'Planting & Seeding',
-      sprayers: 'Crop Care & Sprayers',
-      harvesting: 'Harvesting & Silage',
-      trailers: 'Trailers & Handling',
-      feed: 'Feed & Livestock',
+      sprayers: 'Sprayers & Spreaders',
+      harvesting: 'Harvesters & Haymaking',
+      trailers: 'Trailers, Engines & Pumps',
+      feed: 'Feed, Mills & Threshers',
     };
 
     const images = Array.isArray(input.images)
@@ -378,6 +426,33 @@ export class PortalStore {
     const stockStatus = input.stockStatus || 'In Stock - Mmamashia';
     const condition = input.condition === 'Certified Pre-Owned' ? 'Certified Pre-Owned' : 'Brand New';
 
+    const specRows = Array.isArray(input.specRows)
+      ? input.specRows
+          .map((row) => ({
+            label: String(row?.label || '').trim().slice(0, 80),
+            value: String(row?.value || '').trim().slice(0, 160),
+          }))
+          .filter((row) => row.label && row.value)
+      : undefined;
+
+    const variants = Array.isArray(input.variants)
+      ? input.variants
+          .map((variant) => {
+            const variantModel = String(variant?.model || '').trim().slice(0, 60);
+            const rawSpecs = variant?.specs && typeof variant.specs === 'object' ? variant.specs : {};
+            const cleanSpecs: Record<string, string> = {};
+            for (const [k, v] of Object.entries(rawSpecs)) {
+              const key = String(k).trim().slice(0, 80);
+              const val = String(v ?? '').trim().slice(0, 120);
+              if (key && val) {
+                cleanSpecs[key] = val;
+              }
+            }
+            return { model: variantModel, specs: cleanSpecs };
+          })
+          .filter((v) => v.model && Object.keys(v.specs).length > 0)
+      : undefined;
+
     return {
       id,
       name,
@@ -396,7 +471,7 @@ export class PortalStore {
       location: input.location?.trim() || 'No 4, Lot 28, Mmamashia, Botswana',
       images,
       featured: Boolean(input.featured),
-      tagline: input.tagline?.trim() || 'Heavy-Duty Agricultural Equipment for Botswana Conditions',
+      tagline: input.tagline?.trim() || 'Agricultural Machinery & Farming Implements — RY AGRI Botswana',
       shortDescription: input.shortDescription?.trim() || `${name} (${model}) ready for dispatch across Botswana.`,
       overview: input.overview?.trim() || input.shortDescription?.trim() || `${name} supplied and serviced by RY AGRI Botswana.`,
       keyFeatures: Array.isArray(input.keyFeatures)
@@ -410,6 +485,8 @@ export class PortalStore {
         ...(input.specs || {}),
         warranty: input.specs?.warranty?.trim() || '1 Year RY AGRI Botswana Dealer Warranty',
       },
+      specRows: specRows && specRows.length > 0 ? specRows : undefined,
+      variants: variants && variants.length > 0 ? variants : undefined,
     };
   }
 

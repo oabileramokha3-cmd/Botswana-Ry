@@ -38,12 +38,11 @@ export const Hero: React.FC<HeroProps> = ({
       {/* Background with dark overlay & subtle gradient vignette */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=2000&q=85"
-          alt="Modern heavy tractor working Botswana farmland"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-30 mix-blend-luminosity scale-105"
+          src="/assets/catalog/field-tractor-trailer.jpg"
+          alt="RY AGRI tractor and heavy farm trailer operating in Botswana"
+          className="w-full h-full object-cover object-center opacity-45 scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#090a0d] via-[#090a0d]/90 to-transparent"></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-[#090a0d] via-[#090a0d]/85 to-[#090a0d]/35"></div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#090a0d] via-transparent to-[#090a0d]/60"></div>
         {/* Subtle red ambient glow */}
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -76,17 +75,17 @@ export const Hero: React.FC<HeroProps> = ({
 
             {/* Sub-headline */}
             <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
-              One-stop service of agricultural machinery from {RY_AGRI_CONTACT.address}. Equipping Botswana’s farmers with tractors, combine harvesters, planters, balers, boom sprayers, hammer mills, and water pumps — backed by CEDA &amp; NDB finance readiness.
+              One-stop service of agricultural machinery from {RY_AGRI_CONTACT.address}. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, mini excavators, disc ploughs, planters, balers, sprayers, mills, and water pumps — ready for CEDA &amp; NDB pro-forma finance.
             </p>
 
             {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
               <button
                 type="button"
                 onClick={onExploreClick}
-                className="px-6 py-3.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer hover:translate-y-[-1px] active:translate-y-[1px] whitespace-nowrap"
+                className="w-full sm:w-auto px-5 py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer hover:translate-y-[-1px] active:translate-y-[1px] whitespace-nowrap"
               >
-                <span>View Machinery Inventory</span>
+                <span>View Inventory</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -94,7 +93,7 @@ export const Hero: React.FC<HeroProps> = ({
                 href={buildWhatsAppUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-5 py-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2 shadow-lg shadow-emerald-950/40 transition-colors whitespace-nowrap"
+                className="w-full sm:w-auto px-4 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition-colors whitespace-nowrap"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span className="tabular-nums">WhatsApp {RY_AGRI_CONTACT.whatsappDisplay}</span>
@@ -103,11 +102,21 @@ export const Hero: React.FC<HeroProps> = ({
               <button
                 type="button"
                 onClick={onFinanceClick}
-                className="px-5 py-3.5 rounded-lg bg-[#161821] hover:bg-[#1f222d] text-white border border-[#2b303d] font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto px-4 py-3 rounded-lg bg-[#161821] hover:bg-[#1f222d] text-white border border-[#2b303d] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FileCheck className="w-4 h-4 text-red-400" />
                 <span>CEDA &amp; NDB Finance</span>
               </button>
+
+              <a
+                href={RY_AGRI_CONTACT.catalogPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-4 py-3 rounded-lg bg-[#11131b] hover:bg-[#1b1f2c] text-gray-200 hover:text-white border border-[#2a3040] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <span>2026 PDF Catalog</span>
+                <ArrowRight className="w-3.5 h-3.5 text-red-400" />
+              </a>
             </div>
 
             {/* Key Value Propositions */}
@@ -175,7 +184,7 @@ export const Hero: React.FC<HeroProps> = ({
                     type="text"
                     value={quickQuery}
                     onChange={(e) => setQuickQuery(e.target.value)}
-                    placeholder="e.g. 185HP, Disc Plough, Planter, Baler..."
+                    placeholder="e.g. RN904, DH-20, TB754, Baler, XN08..."
                     className="w-full bg-[#0a0b0f] border border-[#2d3240] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500 transition-colors"
                   />
                 </div>
@@ -190,13 +199,14 @@ export const Hero: React.FC<HeroProps> = ({
                     className="w-full bg-[#0a0b0f] border border-[#2d3240] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500 transition-colors"
                   >
                     <option value="all">All Machinery &amp; Implements</option>
-                    <option value="tractors">4WD Heavy &amp; Utility Tractors</option>
-                    <option value="tillage">Disc Ploughs &amp; Offset Harrows</option>
-                    <option value="planting">Precision Planters &amp; Seeders</option>
-                    <option value="sprayers">Trailed &amp; Mounted Boom Sprayers</option>
-                    <option value="harvesting">Combine Harvesters &amp; Balers</option>
-                    <option value="trailers">Hydraulic Tipper Trailers</option>
-                    <option value="feed">Feed Grinders &amp; Hammer Mills</option>
+                    <option value="tractors">4WD &amp; Walking Tractors</option>
+                    <option value="loaders">Wheel Loaders &amp; Mini Excavators</option>
+                    <option value="tillage">Disc Ploughs, Harrows &amp; Tillage</option>
+                    <option value="planting">Planters, Drills &amp; Transplanters</option>
+                    <option value="sprayers">Boom Sprayers &amp; Spreaders</option>
+                    <option value="harvesting">Harvesters, Mowers &amp; Balers</option>
+                    <option value="trailers">Trailers, Engines &amp; Pumps</option>
+                    <option value="feed">Hammer Mills, Mixers &amp; Threshers</option>
                   </select>
                 </div>
 

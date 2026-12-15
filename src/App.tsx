@@ -164,8 +164,16 @@ export default function App() {
         return true;
       })
       .sort((a, b) => {
-        if (filters.sortBy === 'price-asc') return a.priceBWP - b.priceBWP;
-        if (filters.sortBy === 'price-desc') return b.priceBWP - a.priceBWP;
+        if (filters.sortBy === 'price-asc') {
+          const ap = a.isPriceOnRequest || a.priceBWP <= 0 ? Number.MAX_SAFE_INTEGER : a.priceBWP;
+          const bp = b.isPriceOnRequest || b.priceBWP <= 0 ? Number.MAX_SAFE_INTEGER : b.priceBWP;
+          return ap - bp;
+        }
+        if (filters.sortBy === 'price-desc') {
+          const ap = a.isPriceOnRequest || a.priceBWP <= 0 ? -1 : a.priceBWP;
+          const bp = b.isPriceOnRequest || b.priceBWP <= 0 ? -1 : b.priceBWP;
+          return bp - ap;
+        }
         if (filters.sortBy === 'hp-desc') return (b.hpRating || 0) - (a.hpRating || 0);
         if (filters.sortBy === 'newest') return b.year - a.year;
         return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
@@ -291,7 +299,7 @@ export default function App() {
                     FARMING MACHINES &amp; TRACTORS IN STOCK
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-xl">
-                    Explore brand new 4WD tractors, heavy disc ploughs, vacuum seeders, boom sprayers, and combine harvesters ready for field dispatch across Botswana.
+                    Explore brand new 4WD &amp; walking tractors, wheel loaders, mini excavators, disc ploughs, planters, boom sprayers, harvesters, balers, mills, and diesel water pumps from our official May 2026 catalog.
                   </p>
                 </div>
 

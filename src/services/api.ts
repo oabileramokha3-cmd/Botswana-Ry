@@ -66,25 +66,12 @@ export async function submitServiceRequest(
   return parseJsonResponse(res);
 }
 
-// --- Portal Auth APIs ---
+// --- Portal Auth APIs (Registered Users Only) ---
 export async function fetchAuthStatus(): Promise<{
-  needsBootstrap: boolean;
-  envAdminConfigured: boolean;
+  loginOnly: boolean;
+  portalConfigured: boolean;
 }> {
   const res = await fetch('/api/auth/status');
-  return parseJsonResponse(res);
-}
-
-export async function bootstrapOwnerAccount(payload: {
-  username: string;
-  displayName: string;
-  password: string;
-}): Promise<PortalSession> {
-  const res = await fetch('/api/auth/bootstrap', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
   return parseJsonResponse(res);
 }
 

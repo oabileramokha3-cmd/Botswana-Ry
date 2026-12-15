@@ -20,6 +20,11 @@ import {
   uploadMachineryImage,
 } from '../../services/api';
 
+import {
+  formatMachineryPrice,
+  isStudioCutout,
+} from '../../utils/media';
+
 interface MachineryManagerProps {
   token: string;
   role: PortalRole;
@@ -30,12 +35,13 @@ interface MachineryManagerProps {
 
 const CATEGORIES: { value: MachineryCategory; label: string }[] = [
   { value: 'tractors', label: 'Tractors' },
+  { value: 'loaders', label: 'Loaders & Excavators' },
   { value: 'tillage', label: 'Tillage & Implements' },
-  { value: 'planting', label: 'Planting & Seeding' },
-  { value: 'sprayers', label: 'Crop Care & Sprayers' },
-  { value: 'harvesting', label: 'Harvesting & Silage' },
-  { value: 'trailers', label: 'Trailers & Handling' },
-  { value: 'feed', label: 'Feed & Livestock' },
+  { value: 'planting', label: 'Planters & Seeders' },
+  { value: 'sprayers', label: 'Sprayers & Spreaders' },
+  { value: 'harvesting', label: 'Harvesters & Haymaking' },
+  { value: 'trailers', label: 'Trailers, Engines & Pumps' },
+  { value: 'feed', label: 'Feed, Mills & Threshers' },
 ];
 
 const STOCK_STATUSES: MachineryItem['stockStatus'][] = [
@@ -56,6 +62,7 @@ function emptyDraft(): Partial<MachineryItem> {
     condition: 'Brand New',
     year: new Date().getFullYear(),
     priceBWP: 0,
+    isPriceOnRequest: true,
     hpRating: undefined,
     hpRequired: '',
     workingWidth: '',
@@ -308,37 +315,39 @@ export const MachineryManager: React.FC<MachineryManagerProps> = ({
 
       {/* Equipment List */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filteredInventory.map((item) => (
-          <div
-            key={item.id}
-            className="bg-[#11141c] border border-[#222736] rounded-xl overflow-hidden flex flex-col"
-          >
-            <div className="relative h-44 bg-[#0b0d12]">
-              <img
-                src={item.images[0]}
-                alt={item.name}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute top-2.5 left-2.5 px-2 py-1 rounded bg-black/75 text-[11px] font-semibold text-white">
-                {item.images.length} photo{item.images.length === 1 ? '' : 's'}
+        {filteredInventory.map((item) => {
+          const cutout = isStudioCutout(item.images[0]);
+          return (
+            <div
+              key={item.id}
+              className="bg-[#11141c] border border-[#222736] rounded-xl overflow-hidden flex flex-col"
+            >
+              <div className={`relative h-44 ${cutout ? 'bg-white' : 'bg-[#0b0d12]'}`}>
+                <img
+                  src={item.images[0]}
+                  alt={item.name}
+                  className={cutout ? 'w-full h-full object-contain p-3' : 'w-full h-full object-cover'}
+                />
+                <div className="absolute top-2.5 left-2.5 px-2 py-1 rounded bg-black/80 text-[11px] font-semibold text-white">
+                  {item.images.length} photo{item.images.length === 1 ? '' : 's'}
+                </div>
+                <div className="absolute top-2.5 right-2.5 px-2 py-1 rounded bg-black/80 text-[11px] font-bold text-red-400">
+                  {item.condition}
+                </div>
               </div>
-              <div className="absolute top-2.5 right-2.5 px-2 py-1 rounded bg-black/75 text-[11px] font-bold text-red-400">
-                {item.condition}
-              </div>
-            </div>
 
-            <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-gray-400">
-                  <span className="font-mono">{item.model}</span>
-                  <span>{item.categoryLabel}</span>
+              <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-gray-400">
+                    <span className="font-mono">{item.model}</span>
+                    <span>{item.categoryLabel}</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-white leading-snug">{item.name}</h3>
+                  <div className="text-base font-black text-red-400 tabular-nums">
+                    {formatMachineryPrice(item)}
+                  </div>
+                  <div className="text-[11px] text-gray-400">{item.stockStatus}</div>
                 </div>
-                <h3 className="text-sm font-bold text-white leading-snug">{item.name}</h3>
-                <div className="text-base font-black text-red-400 tabular-nums">
-                  P {item.priceBWP.toLocaleString('en-US')}
-                </div>
-                <div className="text-[11px] text-gray-400">{item.stockStatus}</div>
-              </div>
 
               <div className="flex items-center gap-2 pt-3 border-t border-[#1e2331]">
                 <button
@@ -363,7 +372,8 @@ export const MachineryManager: React.FC<MachineryManagerProps> = ({
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Equipment & Picture Editor Modal */}
@@ -448,11 +458,15 @@ export const MachineryManager: React.FC<MachineryManagerProps> = ({
                         key={`${imgUrl}-${idx}`}
                         className="bg-[#0b0d12] border border-[#262c3d] rounded-xl overflow-hidden flex flex-col"
                       >
-                        <div className="relative h-28">
+                        <div className={`relative h-28 ${isStudioCutout(imgUrl) ? 'bg-white' : 'bg-[#0b0d12]'}`}>
                           <img
                             src={imgUrl}
                             alt={`Equipment view ${idx + 1}`}
-                            className="w-full h-full object-cover"
+                            className={
+                              isStudioCutout(imgUrl)
+                                ? 'w-full h-full object-contain p-1.5'
+                                : 'w-full h-full object-cover'
+                            }
                           />
                           {idx === 0 && (
                             <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold flex items-center gap-1">
@@ -584,9 +598,27 @@ export const MachineryManager: React.FC<MachineryManagerProps> = ({
                     min={0}
                     required
                     value={draft.priceBWP ?? 0}
-                    onChange={(e) => setDraft({ ...draft, priceBWP: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const nextPrice = Number(e.target.value);
+                      setDraft({
+                        ...draft,
+                        priceBWP: nextPrice,
+                        isPriceOnRequest: nextPrice <= 0 ? true : Boolean(draft.isPriceOnRequest),
+                      });
+                    }}
                     className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-white tabular-nums focus:outline-none focus:border-red-500"
                   />
+                  <label className="flex items-center gap-2 mt-1.5 cursor-pointer text-[11px] text-gray-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.isPriceOnRequest) || (draft.priceBWP ?? 0) <= 0}
+                      onChange={(e) =>
+                        setDraft({ ...draft, isPriceOnRequest: e.target.checked })
+                      }
+                      className="accent-red-600"
+                    />
+                    <span>Show &quot;Price on Request (BWP)&quot; on storefront</span>
+                  </label>
                 </div>
 
                 <div>

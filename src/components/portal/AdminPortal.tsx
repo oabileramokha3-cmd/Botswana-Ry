@@ -24,7 +24,6 @@ import type {
 } from '../../types';
 import { RY_AGRI_CONTACT } from '../../utils/contact';
 import {
-  bootstrapOwnerAccount,
   changeOwnPassword,
   fetchAuthStatus,
   fetchPortalRequests,
@@ -61,13 +60,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onToast,
 }) => {
   const [authStatusLoading, setAuthStatusLoading] = useState(true);
-  const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [portalConfigured, setPortalConfigured] = useState(true);
 
   // Auth form states
   const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState('RY AGRI Owner');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -92,13 +89,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     fetchAuthStatus()
       .then((status) => {
         if (!active) return;
-        setNeedsBootstrap(status.needsBootstrap);
+        setPortalConfigured(Boolean(status.portalConfigured));
         setAuthError(null);
       })
       .catch((error) => {
         if (!active) return;
         const msg = error instanceof Error ? error.message : 'Unable to reach portal API.';
-        setAuthError(`Portal backend unavailable (${msg}). Redeploy with API routes enabled.`);
+        setAuthError(`Portal backend unavailable (${msg}). Ensure /api routes are deployed.`);
       })
       .finally(() => {
         if (active) setAuthStatusLoading(false);
@@ -140,32 +137,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       loadPortalData(session);
     }
   }, [session?.token]);
-
-  const handleBootstrapSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    if (password !== confirmPassword) {
-      setAuthError('Passwords do not match.');
-      return;
-    }
-    setAuthSubmitting(true);
-    try {
-      const nextSession = await bootstrapOwnerAccount({
-        username,
-        displayName,
-        password,
-      });
-      setNeedsBootstrap(false);
-      setPassword('');
-      setConfirmPassword('');
-      onSessionChange(nextSession);
-      onToast(`Owner portal activated for ${nextSession.user.displayName}.`);
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Setup failed.');
-    } finally {
-      setAuthSubmitting(false);
-    }
-  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,7 +188,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     inquiries.filter((i) => i.status === 'New').length +
     serviceRequests.filter((s) => s.status === 'New').length;
 
-  // --- Unauthenticated Screen (Owner Setup or Login) ---
+  // --- Unauthenticated Screen (Registered Accounts Sign-In Only) ---
   if (!session) {
     return (
       <div className="min-h-screen bg-[#08090c] text-white flex flex-col justify-between p-4 sm:p-6">
@@ -235,12 +206,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 RY AGRI Botswana &middot; Management Console
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-white font-heading tracking-wide mt-1">
-                {needsBootstrap ? 'OWNER PORTAL INITIAL SETUP' : 'OWNER & STAFF PORTAL'}
+                OWNER &amp; STAFF PORTAL
               </h1>
               <p className="text-xs text-gray-400 mt-1">
-                {needsBootstrap
-                  ? 'Create the primary Owner username and password to secure machinery edits, customer records, and staff accounts.'
-                  : 'Sign in with your dealership username and password to manage tractors, photos, customer quotes, and staff.'}
+                Restricted access. Sign in with a registered dealership username and password to manage machinery, photos, customer quotes, and staff.
               </p>
             </div>
           </div>
@@ -248,94 +217,24 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div className="bg-[#11141c] border border-[#242938] rounded-2xl p-6 sm:p-7 shadow-2xl space-y-5">
             {authStatusLoading ? (
               <div className="py-10 text-center text-xs text-gray-400">
-                Checking dealership portal status...
+                Verifying dealership portal status...
               </div>
-            ) : needsBootstrap ? (
-              <form onSubmit={handleBootstrapSubmit} className="space-y-4 text-xs">
-                {authError && (
-                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 font-semibold">
-                    {authError}
-                  </div>
-                )}
-
-                <div>
-                  <label className="block font-semibold text-gray-300 mb-1">
-                    Owner Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. R. Molefe (Managing Director)"
-                    className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-300 mb-1">
-                    Owner Username *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. ryagri.owner"
-                    className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-300 mb-1">
-                    Owner Password *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 8 chars with letters + number/symbol"
-                      className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl pl-3.5 pr-10 py-2.5 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-300 mb-1">
-                    Confirm Owner Password *
-                  </label>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter owner password"
-                    className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={authSubmitting}
-                  className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>{authSubmitting ? 'Creating Owner Account...' : 'Activate Owner Portal'}</span>
-                </button>
-              </form>
             ) : (
               <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
+                {!portalConfigured && !authError && (
+                  <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-200 leading-relaxed">
+                    <div className="font-bold flex items-center gap-1.5 mb-1">
+                      <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Server Credentials Required</span>
+                    </div>
+                    <p>
+                      Public self-registration is disabled. Configure{' '}
+                      <code className="font-mono text-amber-100">PORTAL_ADMIN_USER</code> and{' '}
+                      <code className="font-mono text-amber-100">PORTAL_ADMIN_PASS</code> in server environment settings or register an owner account on the server CLI before signing in.
+                    </p>
+                  </div>
+                )}
+
                 {authError && (
                   <div className="p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 font-semibold">
                     {authError}
@@ -343,22 +242,28 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 )}
 
                 <div>
-                  <label className="block font-semibold text-gray-300 mb-1">Username</label>
+                  <label htmlFor="portal-username" className="block font-semibold text-gray-300 mb-1">
+                    Registered Username
+                  </label>
                   <input
+                    id="portal-username"
                     type="text"
                     required
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter your username"
+                    placeholder="Enter your registered username"
                     className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-red-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-gray-300 mb-1">Password</label>
+                  <label htmlFor="portal-password" className="block font-semibold text-gray-300 mb-1">
+                    Password
+                  </label>
                   <div className="relative">
                     <input
+                      id="portal-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       autoComplete="current-password"

@@ -79,6 +79,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   const envAdminConfigured = Boolean(envAdminUser && envAdminPass);
 
   const loginLimiter = new LoginRateLimiter(8, 10 * 60 * 1000);
+  const ipLoginLimiter = new LoginRateLimiter(20, 15 * 60 * 1000);
   const router = express.Router();
 
   router.use('/uploads', express.static(uploadDir, { maxAge: '7d' }));
@@ -191,13 +192,13 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   });
 
-  // --- Portal Authentication ---
+  // --- Portal Authentication (Registered Users Only) ---
   router.get('/auth/status', async (_req: Request, res: Response) => {
     try {
       const hasUsers = await store.hasAnyUsers();
       res.json({
-        needsBootstrap: !envAdminConfigured && !hasUsers,
-        envAdminConfigured,
+        loginOnly: true,
+        portalConfigured: envAdminConfigured || hasUsers,
       });
     } catch (error) {
       res.status(500).json({
@@ -206,38 +207,27 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   });
 
-  router.post('/auth/bootstrap', async (req: Request, res: Response) => {
-    try {
-      if (envAdminConfigured) {
-        res.status(403).json({ error: 'Portal owner is configured via server environment.' });
-        return;
-      }
-      const hasUsers = await store.hasAnyUsers();
-      if (hasUsers) {
-        res.status(409).json({ error: 'Owner account is already initialized. Please sign in.' });
-        return;
-      }
-      const { username, displayName, password } = req.body || {};
-      const owner = await store.bootstrapOwner({
-        username: String(username || ''),
-        displayName: String(displayName || ''),
-        password: String(password || ''),
-      });
-      const token = createSessionToken(owner, sessionSecret);
-      res.status(201).json({ token, user: owner });
-    } catch (error) {
-      res.status(400).json({
-        error: error instanceof Error ? error.message : 'Unable to create owner account.',
-      });
-    }
+  router.post('/auth/bootstrap', (_req: Request, res: Response) => {
+    res.status(403).json({
+      error: 'Public registration is disabled. Sign in with a registered username and password.',
+    });
   });
 
   router.post('/auth/login', async (req: Request, res: Response) => {
     try {
+      const clientIp = getClientIp(req);
+      const ipRate = ipLoginLimiter.check(clientIp);
+      if (!ipRate.allowed) {
+        res.status(429).json({
+          error: `Too many sign-in attempts from this network. Please wait ${ipRate.retryAfterSec} seconds.`,
+        });
+        return;
+      }
+
       const username = String(req.body?.username || '');
       const password = String(req.body?.password || '');
       const normalized = normalizeUsername(username);
-      const limiterKey = `${getClientIp(req)}:${normalized || 'anon'}`;
+      const limiterKey = `${clientIp}:${normalized || 'anon'}`;
 
       const rate = loginLimiter.check(limiterKey);
       if (!rate.allowed) {
@@ -249,6 +239,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
 
       if (!normalized || !password) {
         loginLimiter.recordFailure(limiterKey);
+        ipLoginLimiter.recordFailure(clientIp);
         res.status(400).json({ error: 'Username and password are required.' });
         return;
       }
@@ -259,6 +250,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
         constantTimeMatch(password, envAdminPass)
       ) {
         loginLimiter.reset(limiterKey);
+        ipLoginLimiter.reset(clientIp);
         const ownerPublic: PortalUserPublic = {
           id: 'env-owner',
           username: normalizeUsername(envAdminUser),
@@ -278,6 +270,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
       const stored = await store.findUserByUsername(normalized);
       if (!stored || !stored.active) {
         loginLimiter.recordFailure(limiterKey);
+        ipLoginLimiter.recordFailure(clientIp);
         res.status(401).json({ error: 'Invalid username or password.' });
         return;
       }
@@ -285,11 +278,13 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
       const matches = await verifyPassword(password, stored.passwordHash);
       if (!matches) {
         loginLimiter.recordFailure(limiterKey);
+        ipLoginLimiter.recordFailure(clientIp);
         res.status(401).json({ error: 'Invalid username or password.' });
         return;
       }
 
       loginLimiter.reset(limiterKey);
+      ipLoginLimiter.reset(clientIp);
       const { passwordHash: _ignored, ...publicUser } = stored;
       const token = createSessionToken(publicUser, sessionSecret);
       res.json({ token, user: publicUser });

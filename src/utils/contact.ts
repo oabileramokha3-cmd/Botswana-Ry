@@ -14,6 +14,7 @@ export const RY_AGRI_CONTACT = {
   emailHref: 'mailto:Adminbw@ryagri.com',
   website: 'https://www.ryagri.com',
   websiteDisplay: 'ryagri.com',
+  catalogPdfUrl: '/assets/RYAGRI_Product_Catalog_May_2026.pdf',
   facebookUrl: 'https://www.facebook.com/profile.php?id=61558207034294',
   hours: 'Mon - Fri: 07:30 - 17:00 | Sat: 08:00 - 13:00',
 } as const;

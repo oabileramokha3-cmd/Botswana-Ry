@@ -16,6 +16,7 @@ import {
 import { INVENTORY_ITEMS, BOTSWANA_DISTRICTS } from '../data/inventory';
 import type { InquiryFormData, MachineryItem } from '../types';
 import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import { formatMachineryPrice, isStudioCutout } from '../utils/media';
 import { submitInquiry } from '../services/api';
 
 interface ContactInquirySectionProps {
@@ -99,9 +100,9 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
     }
   };
 
-  const formatPula = (amount?: number) => {
-    if (!amount) return 'Price Upon Specification';
-    return `P ${amount.toLocaleString('en-US')}`;
+  const formatPula = (item?: MachineryItem) => {
+    if (!item) return 'Price Upon Specification';
+    return formatMachineryPrice(item, 'Price Upon Specification');
   };
 
   return (
@@ -312,7 +313,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                     <div className="border-t border-b border-[#222634] py-3 space-y-1 font-sans">
                       <div className="flex justify-between text-xs font-bold text-white">
                         <span>{submittedQuote.item.name} ({submittedQuote.item.model})</span>
-                        <span>{formatPula(submittedQuote.item.priceBWP)}</span>
+                        <span>{formatPula(submittedQuote.item)}</span>
                       </div>
                       <div className="text-[11px] text-gray-400 flex justify-between">
                         <span>Condition: {submittedQuote.item.condition} &middot; Warranty: {submittedQuote.item.specs.warranty}</span>
@@ -376,11 +377,21 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 {selectedMachine ? (
                   <div className="p-3.5 rounded-xl bg-[#1b1e2a] border border-red-700/60 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <img
-                        src={selectedMachine.images[0]}
-                        alt={selectedMachine.name}
-                        className="w-12 h-12 object-cover rounded-lg shrink-0"
-                      />
+                      <div
+                        className={`w-12 h-12 rounded-lg shrink-0 overflow-hidden ${
+                          isStudioCutout(selectedMachine.images[0]) ? 'bg-white' : 'bg-[#0e1015]'
+                        }`}
+                      >
+                        <img
+                          src={selectedMachine.images[0]}
+                          alt={selectedMachine.name}
+                          className={
+                            isStudioCutout(selectedMachine.images[0])
+                              ? 'w-full h-full object-contain p-1'
+                              : 'w-full h-full object-cover'
+                          }
+                        />
+                      </div>
                       <div>
                         <span className="text-[10px] uppercase font-bold text-red-400">
                           Selected Machine for Quotation
@@ -389,7 +400,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                           {selectedMachine.name}
                         </div>
                         <div className="text-[11px] text-gray-300">
-                          {formatPula(selectedMachine.priceBWP)} &middot; {selectedMachine.condition}
+                          {formatPula(selectedMachine)} &middot; {selectedMachine.condition}
                         </div>
                       </div>
                     </div>
@@ -421,7 +432,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                       <option value="">-- General Inquiry / Whole Implements Package --</option>
                       {inventory.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.name} ({item.condition} - {formatPula(item.priceBWP)})
+                          {item.name} ({item.condition} - {formatPula(item)})
                         </option>
                       ))}
                     </select>

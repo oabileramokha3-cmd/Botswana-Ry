@@ -1,6 +1,7 @@
 export type MachineryCategory = 
   | 'all'
   | 'tractors'
+  | 'loaders'
   | 'tillage'
   | 'planting'
   | 'sprayers'
@@ -18,6 +19,11 @@ export type BotswanaLocation =
   | 'Ghanzi Branch'
   | 'Nationwide Delivery';
 
+export interface MachineryVariantSpec {
+  model: string;
+  specs: Record<string, string>;
+}
+
 export interface MachineryItem {
   id: string;
   name: string;
@@ -28,10 +34,10 @@ export interface MachineryItem {
   year: number;
   priceBWP: number;
   isPriceOnRequest?: boolean;
-  hpRating?: number; // e.g. 185
-  hpRequired?: string; // e.g. "80 - 120 HP" for implements
-  workingWidth?: string; // e.g. "4.2m"
-  capacity?: string; // e.g. "1,200 Litres", "8 Tonne"
+  hpRating?: number; // e.g. 75
+  hpRequired?: string; // e.g. "40 - 60 HP" for implements
+  workingWidth?: string; // e.g. "1,800 mm"
+  capacity?: string; // e.g. "600 Litres", "5,000 kg"
   stockStatus: 'In Stock - Mmamashia' | 'In Stock - Gaborone' | 'In Stock - Pandamatenga' | 'In Stock - Francistown' | 'Arriving Soon' | 'Built to Order';
   location: string;
   images: string[];
@@ -61,6 +67,8 @@ export interface MachineryItem {
     workingWidth?: string;
     capacity?: string;
   };
+  specRows?: { label: string; value: string }[];
+  variants?: MachineryVariantSpec[];
   suitableCrops?: string[];
 }
 

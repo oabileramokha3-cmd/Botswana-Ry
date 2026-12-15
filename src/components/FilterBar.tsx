@@ -25,13 +25,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
   const categories: { id: MachineryCategory; label: string; count?: number }[] = [
     { id: 'all', label: 'All Equipment' },
-    { id: 'tractors', label: '4WD Tractors' },
-    { id: 'tillage', label: 'Tillage & Ploughs' },
-    { id: 'planting', label: 'Planters & Drills' },
-    { id: 'sprayers', label: 'Boom Sprayers' },
-    { id: 'harvesting', label: 'Harvesters & Balers' },
-    { id: 'trailers', label: 'Trailers & Haulage' },
-    { id: 'feed', label: 'Feed & Hammer Mills' },
+    { id: 'tractors', label: 'Tractors' },
+    { id: 'loaders', label: 'Loaders & Excavators' },
+    { id: 'tillage', label: 'Tillage & Implements' },
+    { id: 'planting', label: 'Planters & Seeders' },
+    { id: 'sprayers', label: 'Sprayers & Spreaders' },
+    { id: 'harvesting', label: 'Harvesters & Haymaking' },
+    { id: 'trailers', label: 'Trailers, Engines & Pumps' },
+    { id: 'feed', label: 'Feed, Mills & Threshers' },
   ];
 
   const handleCategoryClick = (category: MachineryCategory) => {
@@ -117,7 +118,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       </div>
 
       {/* Category Tabs (Segmented controls) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+      <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-1 scrollbar-none text-xs">
         {categories.map((cat) => {
           const isActive = filters.category === cat.id;
           return (
