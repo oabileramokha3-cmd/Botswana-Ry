@@ -23,6 +23,7 @@ import {
   updateStaffAccount,
   uploadMachineryImage,
 } from '../../services/api';
+import { computeUserActivityStatus } from '../../utils/activity';
 
 interface StaffManagerProps {
   token: string;
@@ -30,6 +31,7 @@ interface StaffManagerProps {
   branches: BranchLocation[];
   users: PortalUserPublic[];
   onUsersUpdated: (nextUsers: PortalUserPublic[]) => void;
+  onRefreshStaff?: () => void;
   onSalesTeamChanged?: () => void;
   onToast: (msg: string) => void;
 }
@@ -58,9 +60,17 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
   branches,
   users,
   onUsersUpdated,
+  onRefreshStaff,
   onSalesTeamChanged,
   onToast,
 }) => {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const branchOptions = useMemo(() => {
     const names = branches.map((b) => b.name).filter(Boolean);
     return names.length > 0 ? names : DEFAULT_BRANCH_OPTIONS;
@@ -482,15 +492,30 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
 
       {/* Staff Directory */}
       <div className="lg:col-span-7 bg-[#11141c] border border-[#222736] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#222736] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#222736] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Shield className="w-4 h-4 text-red-400" />
-              <span>Sales Team, Staff &amp; Admin Accounts ({users.length})</span>
+              <span>Sales Team, Staff &amp; Activity Monitor ({users.length})</span>
             </h3>
             <p className="text-[11px] text-gray-400">
-              Upload team photos, update WhatsApp links, toggle website visibility, or set/reset passwords manually.
+              See who is currently active, how long they have been active or inactive, and manage photos or passwords.
             </p>
+          </div>
+          <div className="flex items-center gap-2 text-[11px]">
+            <span className="px-2.5 py-1 rounded-md bg-emerald-950/60 border border-emerald-800/70 text-emerald-300 font-bold tabular-nums">
+              {users.filter((u) => computeUserActivityStatus(u, nowMs).state === 'active').length} Online Now
+            </span>
+            {onRefreshStaff && (
+              <button
+                type="button"
+                onClick={onRefreshStaff}
+                className="px-2.5 py-1 rounded-md bg-[#181d29] hover:bg-[#222838] border border-[#2d3345] text-gray-200 font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3 text-red-400" />
+                <span>Check Live</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -503,6 +528,7 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
             {users.map((u) => {
               const isSelf = u.id === currentUserId;
               const busy = updatingId === u.id;
+              const activity = computeUserActivityStatus(u, nowMs);
               return (
                 <div
                   key={u.id}
@@ -537,7 +563,7 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
                               : 'bg-zinc-900 border-zinc-700 text-zinc-400'
                           }`}
                         >
-                          {u.active ? 'Active' : 'Suspended'}
+                          {u.active ? 'Account Enabled' : 'Suspended'}
                         </span>
                         {u.showOnWebsite && (
                           <span className="px-2 py-0.5 rounded border bg-sky-950/70 border-sky-800/80 text-sky-300 text-[10px] font-bold flex items-center gap-1">
@@ -546,6 +572,36 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
                           </span>
                         )}
                       </div>
+
+                      <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                        {activity.state === 'active' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-950/80 border border-emerald-700/70 text-emerald-300 text-[10px] font-bold tabular-nums">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            <span>Active Now &middot; {activity.durationLabel}</span>
+                          </span>
+                        ) : activity.state === 'inactive' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-950/50 border border-amber-800/60 text-amber-300 text-[10px] font-semibold tabular-nums">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                            <span>{activity.label} &middot; {activity.durationLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-400 text-[10px] font-semibold">
+                            <span>Never signed in yet</span>
+                          </span>
+                        )}
+
+                        {activity.state === 'inactive' && activity.lastSeenIso && (
+                          <span className="text-[10px] text-gray-500 tabular-nums">
+                            Last seen: {new Date(activity.lastSeenIso).toLocaleString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        )}
+                      </div>
+
                       <div className="text-[11px] text-gray-400">
                         <span>{u.title || 'Sales Consultant'}</span> &middot;{' '}
                         <span className="text-gray-200">{u.branch}</span>

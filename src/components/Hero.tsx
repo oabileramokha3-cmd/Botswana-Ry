@@ -11,11 +11,13 @@ import {
   MessageCircle,
   Facebook,
 } from 'lucide-react';
-import { MachineryCategory } from '../types';
-import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import { MachineryCategory, type SiteSettings } from '../types';
+import { buildWhatsAppUrl } from '../utils/contact';
+import { resolveSiteSettings } from '../utils/siteDefaults';
 
 interface HeroProps {
   heroBackgroundUrl?: string;
+  siteSettings?: SiteSettings;
   onSearchSubmit: (query: string, category: MachineryCategory) => void;
   onExploreClick: () => void;
   onQuoteClick: () => void;
@@ -23,13 +25,16 @@ interface HeroProps {
 
 export const Hero: React.FC<HeroProps> = ({
   heroBackgroundUrl,
+  siteSettings,
   onSearchSubmit,
   onExploreClick,
   onQuoteClick,
 }) => {
   const [quickQuery, setQuickQuery] = React.useState('');
   const [quickCat, setQuickCat] = React.useState<MachineryCategory>('all');
-  const activeHeroImage = heroBackgroundUrl || '/assets/catalog/field-tractor-trailer.jpg';
+  const settings = resolveSiteSettings(siteSettings);
+  const activeHeroImage = heroBackgroundUrl || settings.heroBackgroundUrl;
+  const whatsappHref = buildWhatsAppUrl(undefined, settings.whatsappDisplay);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +47,7 @@ export const Hero: React.FC<HeroProps> = ({
       <div className="absolute inset-0 z-0">
         <img
           src={activeHeroImage}
-          alt="RY AGRI tractor and heavy farm trailer operating in Botswana"
+          alt={`${settings.companyName} agricultural machinery in Botswana`}
           className="w-full h-full object-cover object-center opacity-45 scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#090a0d] via-[#090a0d]/85 to-[#090a0d]/35"></div>
@@ -59,26 +64,37 @@ export const Hero: React.FC<HeroProps> = ({
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold tracking-wide text-red-300">
               <div className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
                 <img
-                  src={RY_AGRI_CONTACT.logoUrl}
-                  alt="RY AGRI Botswana"
+                  src={settings.logoUrl}
+                  alt={settings.companyName}
                   className="h-7 w-auto rounded-full bg-white p-0.5 shrink-0"
                 />
-                <span>{RY_AGRI_CONTACT.companyName}</span>
+                <span>{settings.companyName}</span>
               </div>
-              <span aria-hidden="true" className="hidden sm:inline text-red-500">&middot;</span>
-              <span className="text-gray-300">{RY_AGRI_CONTACT.tagline}</span>
+              {settings.tagline && (
+                <>
+                  <span aria-hidden="true" className="hidden sm:inline text-red-500">&middot;</span>
+                  <span className="text-gray-300">{settings.tagline}</span>
+                </>
+              )}
             </div>
 
             {/* Main Headline */}
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.1] font-heading [text-wrap:balance]">
-              BUILT FOR <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-red-600 to-rose-400">BOTSWANA’S EARTH.</span>
-              <br />
-              POWERED BY RY AGRI.
+              {settings.heroHeadlinePrefix}{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-red-600 to-rose-400">
+                {settings.heroHeadlineHighlight}
+              </span>
+              {settings.heroHeadlineSuffix && (
+                <>
+                  <br />
+                  {settings.heroHeadlineSuffix}
+                </>
+              )}
             </h1>
 
             {/* Sub-headline */}
             <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
-              One-stop service of agricultural machinery from our Main Warehouse at {RY_AGRI_CONTACT.address}, with regional inventory in Kang, Francistown, and Palapye. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, disc ploughs, planters, balers, sprayers, mills, and water pumps — welcoming cash buyers as well as customers funded by CEDA, NDB, and commercial banks.
+              {settings.heroDescription}
             </p>
 
             {/* CTAs */}
@@ -93,13 +109,13 @@ export const Hero: React.FC<HeroProps> = ({
               </button>
 
               <a
-                href={buildWhatsAppUrl()}
+                href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full sm:w-auto px-4 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition-colors whitespace-nowrap"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span className="tabular-nums">WhatsApp {RY_AGRI_CONTACT.whatsappDisplay}</span>
+                <span className="tabular-nums">WhatsApp {settings.whatsappDisplay}</span>
               </a>
 
               <button
@@ -111,15 +127,17 @@ export const Hero: React.FC<HeroProps> = ({
                 <span>Request Official Quote</span>
               </button>
 
-              <a
-                href={RY_AGRI_CONTACT.catalogPdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-4 py-3 rounded-lg bg-[#11131b] hover:bg-[#1b1f2c] text-gray-200 hover:text-white border border-[#2a3040] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
-              >
-                <span>2026 PDF Catalog</span>
-                <ArrowRight className="w-3.5 h-3.5 text-red-400" />
-              </a>
+              {settings.catalogPdfUrl && (
+                <a
+                  href={settings.catalogPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto px-4 py-3 rounded-lg bg-[#11131b] hover:bg-[#1b1f2c] text-gray-200 hover:text-white border border-[#2a3040] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <span>2026 PDF Catalog</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-red-400" />
+                </a>
+              )}
             </div>
 
             {/* Key Value Propositions */}
@@ -148,18 +166,20 @@ export const Hero: React.FC<HeroProps> = ({
                 </div>
               </div>
 
-              <a
-                href={RY_AGRI_CONTACT.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-2 group"
-              >
-                <Facebook className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-bold text-white group-hover:text-blue-300 transition-colors">13.8K+ Farmers</div>
-                  <div className="text-gray-400 text-[11px]">Follow RY AGRI Botswana</div>
-                </div>
-              </a>
+              {settings.facebookUrl && (
+                <a
+                  href={settings.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-start gap-2 group"
+                >
+                  <Facebook className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold text-white group-hover:text-blue-300 transition-colors">13.8K+ Farmers</div>
+                    <div className="text-gray-400 text-[11px]">Follow {settings.companyName}</div>
+                  </div>
+                </a>
+              )}
             </div>
           </div>
 

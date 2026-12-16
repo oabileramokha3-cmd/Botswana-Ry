@@ -132,6 +132,24 @@ export async function changeOwnPassword(
   return parseJsonResponse(res);
 }
 
+export async function sendPortalHeartbeat(
+  token: string
+): Promise<{ ok: boolean; user?: PortalUserPublic }> {
+  const res = await fetch('/api/portal/heartbeat', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonResponse(res);
+}
+
+export async function logoutPortal(token: string): Promise<{ ok: boolean }> {
+  const res = await fetch('/api/portal/logout', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonResponse(res);
+}
+
 // --- Customer Requests CRM & Quote Sending ---
 export async function fetchPortalRequests(token: string): Promise<{
   inquiries: CustomerInquiryRecord[];
@@ -139,6 +157,17 @@ export async function fetchPortalRequests(token: string): Promise<{
   smtpConfigured?: boolean;
 }> {
   const res = await fetch('/api/portal/requests', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonResponse(res);
+}
+
+export async function claimCustomerInquiry(
+  token: string,
+  id: string
+): Promise<{ inquiry: CustomerInquiryRecord }> {
+  const res = await fetch(`/api/portal/inquiries/${encodeURIComponent(id)}/claim`, {
+    method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseJsonResponse(res);
@@ -211,7 +240,7 @@ export async function uploadMachineryImage(
 
 export async function updateSiteSettings(
   token: string,
-  patch: Partial<SiteSettings>
+  patch: Partial<SiteSettings> & { resetToDefaults?: boolean }
 ): Promise<{ siteSettings: SiteSettings }> {
   const res = await fetch('/api/portal/site-settings', {
     method: 'PUT',

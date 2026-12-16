@@ -206,6 +206,31 @@ export function sanitizeImageUrl(rawUrl: string): string | null {
   }
 }
 
+export function sanitizeSafeWebUrl(rawUrl: string, allowRelativeAssets = false): string | null {
+  if (typeof rawUrl !== 'string') {
+    return null;
+  }
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048 || /[\s\u0000-\u001f]/.test(trimmed)) {
+    return null;
+  }
+  if (allowRelativeAssets && (trimmed.startsWith('/assets/') || trimmed.startsWith('/uploads/'))) {
+    if (trimmed.includes('..') || trimmed.includes('\\')) {
+      return null;
+    }
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function sanitizeWhatsAppUrl(rawLink?: string, rawPhone?: string): string {
   const link = (rawLink || '').trim();
   if (link) {

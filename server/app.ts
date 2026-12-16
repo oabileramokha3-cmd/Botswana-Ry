@@ -15,7 +15,7 @@ import {
   verifySessionToken,
 } from './auth.ts';
 import { isSmtpConfigured, sendQuotationEmail } from './mailer.ts';
-import { PortalStore } from './store.ts';
+import { PortalAccessError, PortalStore } from './store.ts';
 import { saveUploadedImage, saveUploadedQuoteFile } from './uploads.ts';
 
 interface AuthenticatedRequest extends Request {
@@ -362,7 +362,9 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
 
       loginLimiter.reset(limiterKey);
       ipLoginLimiter.reset(clientIp);
-      const { passwordHash: _ignored, ...publicUser } = stored;
+      const updatedUser = await store.recordUserActivity(stored.id, 'login');
+      const { passwordHash: _ignored, ...fallbackUser } = stored;
+      const publicUser = updatedUser || fallbackUser;
       const token = createSessionToken(publicUser, sessionSecret);
       res.json({ token, user: publicUser });
     } catch (error) {
@@ -375,6 +377,44 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   router.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     res.json({ user: req.portalUser });
   });
+
+  router.post(
+    '/portal/heartbeat',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        if (!req.isEnvAdmin && req.portalUser) {
+          const updated = await store.recordUserActivity(req.portalUser.id, 'heartbeat');
+          if (updated) {
+            res.json({ ok: true, user: updated });
+            return;
+          }
+        }
+        res.json({ ok: true, user: req.portalUser });
+      } catch (error) {
+        res.status(500).json({
+          error: error instanceof Error ? error.message : 'Unable to update activity status.',
+        });
+      }
+    }
+  );
+
+  router.post(
+    '/portal/logout',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        if (!req.isEnvAdmin && req.portalUser) {
+          await store.recordUserActivity(req.portalUser.id, 'logout');
+        }
+        res.json({ ok: true });
+      } catch (error) {
+        res.status(500).json({
+          error: error instanceof Error ? error.message : 'Unable to record sign-out.',
+        });
+      }
+    }
+  );
 
   router.post(
     '/auth/change-password',
@@ -400,10 +440,10 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   );
 
   // --- Protected Portal Routes ---
-  router.get('/portal/requests', requireAuth, async (_req: Request, res: Response) => {
+  router.get('/portal/requests', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
       const [inquiries, serviceRequests] = await Promise.all([
-        store.listInquiries(),
+        store.listInquiriesForUser(req.portalUser!),
         store.listServiceRequests(),
       ]);
       res.json({ inquiries, serviceRequests, smtpConfigured: isSmtpConfigured() });
@@ -414,16 +454,41 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   });
 
-  router.patch('/portal/inquiries/:id', requireAuth, async (req: Request, res: Response) => {
-    try {
-      const updated = await store.updateInquiry(String(req.params.id), req.body || {});
-      res.json({ inquiry: updated });
-    } catch (error) {
-      res.status(400).json({
-        error: error instanceof Error ? error.message : 'Unable to update customer inquiry.',
-      });
+  router.post(
+    '/portal/inquiries/:id/claim',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const inquiry = await store.claimInquiry(String(req.params.id), req.portalUser!);
+        res.json({ inquiry });
+      } catch (error) {
+        const status = error instanceof PortalAccessError ? error.statusCode : 400;
+        res.status(status).json({
+          error: error instanceof Error ? error.message : 'Unable to take customer request.',
+        });
+      }
     }
-  });
+  );
+
+  router.patch(
+    '/portal/inquiries/:id',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const updated = await store.updateInquiry(
+          String(req.params.id),
+          req.body || {},
+          req.portalUser!
+        );
+        res.json({ inquiry: updated });
+      } catch (error) {
+        const status = error instanceof PortalAccessError ? error.statusCode : 400;
+        res.status(status).json({
+          error: error instanceof Error ? error.message : 'Unable to update customer inquiry.',
+        });
+      }
+    }
+  );
 
   router.post(
     '/portal/inquiries/:id/send-quote',
@@ -431,11 +496,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     async (req: AuthenticatedRequest, res: Response) => {
       try {
         const inquiryId = String(req.params.id);
-        const existing = await store.findInquiryById(inquiryId);
-        if (!existing) {
-          res.status(404).json({ error: 'Customer inquiry not found.' });
-          return;
-        }
+        const existing = await store.assertUserCanAssistInquiry(inquiryId, req.portalUser!);
 
         const deliveryMethod = req.body?.deliveryMethod === 'whatsapp' ? 'whatsapp' : 'email';
         const recipientEmail = String(req.body?.recipientEmail || existing.email || '').trim();
@@ -487,7 +548,11 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
           sentAt: new Date().toISOString(),
         };
 
-        const updatedInquiry = await store.addSentQuoteToInquiry(inquiryId, quoteRecord);
+        const updatedInquiry = await store.addSentQuoteToInquiry(
+          inquiryId,
+          quoteRecord,
+          req.portalUser!
+        );
         res.status(201).json({
           ok: true,
           emailSent,
@@ -496,7 +561,8 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
           inquiry: updatedInquiry,
         });
       } catch (error) {
-        res.status(400).json({
+        const status = error instanceof PortalAccessError ? error.statusCode : 400;
+        res.status(status).json({
           error: error instanceof Error ? error.message : 'Unable to process quotation dispatch.',
         });
       }

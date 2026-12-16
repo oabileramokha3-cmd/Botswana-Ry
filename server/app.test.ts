@@ -355,4 +355,272 @@ test('Portal router enforces login-only access, strips env quotes, keeps serverl
   });
 });
 
+test('API enforces individual vs general inquiry routing, taken locks across staff/admin, activity endpoints, and full site settings', async () => {
+  await withTempDir(async (dir) => {
+    const app = express();
+    app.use(
+      '/api',
+      createPortalRouter({
+        dbFilePath: path.join(dir, 'db.json'),
+        uploadDir: path.join(dir, 'uploads'),
+        envAdminUser: 'admin.master',
+        envAdminPass: 'StrongMasterPass!2026',
+      })
+    );
+
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      // Admin sign in
+      const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin.master', password: 'StrongMasterPass!2026' }),
+      });
+      assert.equal(adminLoginRes.status, 200);
+      const { token: adminToken } = (await adminLoginRes.json()) as { token: string };
+
+      // Create Rep A & Rep B
+      const repARes = await fetch(`${baseUrl}/api/portal/staff`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          username: 'rep.alpha',
+          displayName: 'Alpha Sales',
+          password: 'AlphaPassword!2026',
+          role: 'staff',
+          branch: 'Mmamashia Main Warehouse & Head Office',
+          showOnWebsite: true,
+        }),
+      });
+      assert.equal(repARes.status, 201);
+      const { user: repA } = (await repARes.json()) as { user: { id: string; displayName: string } };
+
+      const repBRes = await fetch(`${baseUrl}/api/portal/staff`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          username: 'rep.beta',
+          displayName: 'Beta Sales',
+          password: 'BetaPassword!2026',
+          role: 'staff',
+          branch: 'Palapye, Botswana',
+          showOnWebsite: true,
+        }),
+      });
+      assert.equal(repBRes.status, 201);
+
+      // Rep A logs in -> heartbeat -> verify staff list shows timestamps
+      const repALoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'rep.alpha', password: 'AlphaPassword!2026' }),
+      });
+      assert.equal(repALoginRes.status, 200);
+      const { token: repAToken } = (await repALoginRes.json()) as { token: string };
+
+      const hbRes = await fetch(`${baseUrl}/api/portal/heartbeat`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${repAToken}` },
+      });
+      assert.equal(hbRes.status, 200);
+      const hbJson = (await hbRes.json()) as { user: { lastActiveAt?: string } };
+      assert.ok(hbJson.user.lastActiveAt);
+
+      const repBLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'rep.beta', password: 'BetaPassword!2026' }),
+      });
+      assert.equal(repBLoginRes.status, 200);
+      const { token: repBToken } = (await repBLoginRes.json()) as { token: string };
+
+      // Public submits 1 individual request to Rep A & 1 general request
+      const indInqRes = await fetch(`${baseUrl}/api/inquiries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: 'Direct Client',
+          phone: '+267 74 111 001',
+          district: 'Kgatleng',
+          machineryId: 'wheeled-tractor-rn-rk-rd',
+          preferredSalesId: repA.id,
+          inquiryType: 'Instant Price Quote',
+        }),
+      });
+      assert.equal(indInqRes.status, 201);
+
+      const genInqRes = await fetch(`${baseUrl}/api/inquiries`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: 'General Client',
+          phone: '+267 74 111 002',
+          district: 'Central',
+          machineryId: 'wheeled-tractor-rn-rk-rd',
+          inquiryType: 'Instant Price Quote',
+        }),
+      });
+      assert.equal(genInqRes.status, 201);
+
+      // Rep B sees ONLY the general inquiry; Rep A and Admin see BOTH
+      const repBReqs = (await (
+        await fetch(`${baseUrl}/api/portal/requests`, {
+          headers: { Authorization: `Bearer ${repBToken}` },
+        })
+      ).json()) as { inquiries: { id: string; fullName: string }[] };
+      assert.equal(repBReqs.inquiries.length, 1);
+      assert.equal(repBReqs.inquiries[0].fullName, 'General Client');
+
+      const repAReqs = (await (
+        await fetch(`${baseUrl}/api/portal/requests`, {
+          headers: { Authorization: `Bearer ${repAToken}` },
+        })
+      ).json()) as { inquiries: { id: string; fullName: string }[] };
+      assert.equal(repAReqs.inquiries.length, 2);
+
+      const adminReqs = (await (
+        await fetch(`${baseUrl}/api/portal/requests`, {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        })
+      ).json()) as { inquiries: { id: string; fullName: string }[] };
+      assert.equal(adminReqs.inquiries.length, 2);
+
+      const directInq = repAReqs.inquiries.find((i) => i.fullName === 'Direct Client')!;
+      const generalInq = repAReqs.inquiries.find((i) => i.fullName === 'General Client')!;
+
+      // Rep B cannot claim/update Rep A's individual inquiry (403), Admin also blocked from assisting directed inquiry (403)
+      const repBStealDirect = await fetch(`${baseUrl}/api/portal/inquiries/${directInq.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${repBToken}`,
+        },
+        body: JSON.stringify({ status: 'Contacted' }),
+      });
+      assert.equal(repBStealDirect.status, 403);
+
+      const adminStealDirect = await fetch(`${baseUrl}/api/portal/inquiries/${directInq.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: 'Contacted' }),
+      });
+      assert.equal(adminStealDirect.status, 403);
+
+      // Rep A claims the general inquiry -> locked to Rep A -> Rep B and Admin get 403 on claim, PATCH, and send-quote
+      const claimRes = await fetch(`${baseUrl}/api/portal/inquiries/${generalInq.id}/claim`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${repAToken}` },
+      });
+      assert.equal(claimRes.status, 200);
+      const claimJson = (await claimRes.json()) as { inquiry: { takenById: string; takenByName: string } };
+      assert.equal(claimJson.inquiry.takenById, repA.id);
+      assert.equal(claimJson.inquiry.takenByName, 'Alpha Sales');
+
+      const repBClaimTaken = await fetch(`${baseUrl}/api/portal/inquiries/${generalInq.id}/claim`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${repBToken}` },
+      });
+      assert.equal(repBClaimTaken.status, 403);
+
+      const pdfBytes = Buffer.from('%PDF-1.4\n%Locked Quote PDF\n%%EOF', 'utf8');
+      const repBSendLocked = await fetch(`${baseUrl}/api/portal/inquiries/${generalInq.id}/send-quote`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${repBToken}`,
+        },
+        body: JSON.stringify({
+          fileName: 'Blocked.pdf',
+          fileData: `data:application/pdf;base64,${pdfBytes.toString('base64')}`,
+          deliveryMethod: 'whatsapp',
+        }),
+      });
+      assert.equal(repBSendLocked.status, 403);
+
+      // Rep A can send quote for general inquiry they took
+      const repASendOwn = await fetch(`${baseUrl}/api/portal/inquiries/${generalInq.id}/send-quote`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${repAToken}`,
+        },
+        body: JSON.stringify({
+          fileName: 'Valid.pdf',
+          fileData: `data:application/pdf;base64,${pdfBytes.toString('base64')}`,
+          deliveryMethod: 'whatsapp',
+        }),
+      });
+      assert.equal(repASendOwn.status, 201);
+
+      // Rep B signs out -> staff directory reflects loggedOutAt
+      const logoutRes = await fetch(`${baseUrl}/api/portal/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${repBToken}` },
+      });
+      assert.equal(logoutRes.status, 200);
+
+      const staffListRes = await fetch(`${baseUrl}/api/portal/staff`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(staffListRes.status, 200);
+      const staffListJson = (await staffListRes.json()) as {
+        users: { username: string; lastActiveAt?: string; loggedOutAt?: string }[];
+      };
+      const repBRecord = staffListJson.users.find((u) => u.username === 'rep.beta');
+      assert.ok(repBRecord?.loggedOutAt);
+
+      // Admin updates full website settings and resets back
+      const siteUpdateRes = await fetch(`${baseUrl}/api/portal/site-settings`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          companyName: 'RY AGRI TEST',
+          heroHeadlinePrefix: 'FIELD POWER',
+          faqs: [{ question: 'Test Question?', answer: 'Test Answer.' }],
+        }),
+      });
+      assert.equal(siteUpdateRes.status, 200);
+      const siteUpdateJson = (await siteUpdateRes.json()) as {
+        siteSettings: { companyName: string; heroHeadlinePrefix: string; faqs: unknown[] };
+      };
+      assert.equal(siteUpdateJson.siteSettings.companyName, 'RY AGRI TEST');
+      assert.equal(siteUpdateJson.siteSettings.heroHeadlinePrefix, 'FIELD POWER');
+      assert.equal(siteUpdateJson.siteSettings.faqs.length, 1);
+
+      const siteResetRes = await fetch(`${baseUrl}/api/portal/site-settings`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ resetToDefaults: true }),
+      });
+      assert.equal(siteResetRes.status, 200);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
+    }
+  });
+});
+
+
 

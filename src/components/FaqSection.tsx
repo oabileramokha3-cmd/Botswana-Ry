@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
-import { FAQS } from '../data/inventory';
+import type { SiteSettings } from '../types';
+import { resolveSiteSettings } from '../utils/siteDefaults';
 
-export const FaqSection: React.FC = () => {
+interface FaqSectionProps {
+  siteSettings?: SiteSettings;
+}
+
+export const FaqSection: React.FC<FaqSectionProps> = ({ siteSettings }) => {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
+  const settings = resolveSiteSettings(siteSettings);
 
   const toggle = (idx: number) => {
     setOpenIdx(openIdx === idx ? null : idx);
@@ -15,18 +21,18 @@ export const FaqSection: React.FC = () => {
         <div className="text-center mb-12 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#241111] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider">
             <HelpCircle className="w-3.5 h-3.5" />
-            Knowledge Base &amp; FAQ
+            <span>{settings.faqBadge}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
-            FREQUENTLY ASKED QUESTIONS
+            {settings.faqTitle}
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Everything you need to know about purchasing agricultural machinery, funding documentation, warranty, and field delivery in Botswana.
+            {settings.faqSubtitle}
           </p>
         </div>
 
         <div className="space-y-3">
-          {FAQS.map((faq, idx) => {
+          {settings.faqs.map((faq, idx) => {
             const isOpen = openIdx === idx;
             return (
               <div
@@ -34,6 +40,7 @@ export const FaqSection: React.FC = () => {
                 className="bg-[#13151f] border border-[#242938] rounded-xl overflow-hidden transition-colors"
               >
                 <button
+                  type="button"
                   onClick={() => toggle(idx)}
                   className="w-full text-left p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-[#181c2a] transition-colors"
                 >

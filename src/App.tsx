@@ -27,6 +27,7 @@ import { ContactInquirySection } from './components/ContactInquirySection';
 import { Footer } from './components/Footer';
 import { AdminPortal } from './components/portal/AdminPortal';
 import { fetchCatalog, type PortalSession } from './services/api';
+import { DEFAULT_SITE_SETTINGS, resolveSiteSettings } from './utils/siteDefaults';
 import {
   CheckCircle2,
   SearchX,
@@ -44,11 +45,10 @@ export default function App() {
   const [branches, setBranches] = useState<BranchLocation[]>(BOTSWANA_BRANCHES);
   const [salesTeam, setSalesTeam] = useState<SalesRepPublic[]>([]);
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>({
-    heroBackgroundUrl: '/assets/catalog/field-tractor-trailer.jpg',
-  });
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [portalOpen, setPortalOpen] = useState<boolean>(isPortalHash);
   const [portalSession, setPortalSession] = useState<PortalSession | null>(null);
+  const resolvedSettings = useMemo(() => resolveSiteSettings(siteSettings), [siteSettings]);
 
   // Filter state
   const [filters, setFilters] = useState<FilterState>({
@@ -99,8 +99,8 @@ export default function App() {
       if (Array.isArray(data.reviews)) {
         setReviews(data.reviews);
       }
-      if (data.siteSettings?.heroBackgroundUrl) {
-        setSiteSettings(data.siteSettings);
+      if (data.siteSettings) {
+        setSiteSettings(resolveSiteSettings(data.siteSettings));
       }
     } catch {
       // Keep bundled initial data if catalog endpoint is temporarily unreachable
@@ -281,8 +281,10 @@ export default function App() {
           onInventoryUpdated={setInventory}
           branches={branches}
           onBranchesUpdated={setBranches}
-          siteSettings={siteSettings}
-          onSiteSettingsUpdated={setSiteSettings}
+          siteSettings={resolvedSettings}
+          onSiteSettingsUpdated={(next) => setSiteSettings(resolveSiteSettings(next))}
+          reviews={reviews}
+          onReviewsUpdated={setReviews}
           onPublicCatalogRefresh={refreshPublicCatalog}
           onBackToStorefront={closePortalView}
           onToast={showToast}
@@ -292,6 +294,7 @@ export default function App() {
           {/* Header */}
           <Header
             branches={branches}
+            siteSettings={resolvedSettings}
             onNavigate={handleNavigate}
             comparedItems={comparedItems}
             onOpenCompare={() => setCompareDrawerOpen(true)}
@@ -303,7 +306,8 @@ export default function App() {
             {/* Hero Section */}
             <div id="hero">
               <Hero
-                heroBackgroundUrl={siteSettings.heroBackgroundUrl}
+                heroBackgroundUrl={resolvedSettings.heroBackgroundUrl}
+                siteSettings={resolvedSettings}
                 onSearchSubmit={handleHeroSearch}
                 onExploreClick={() => handleNavigate('inventory')}
                 onQuoteClick={() => handleNavigate('contact')}
@@ -316,13 +320,13 @@ export default function App() {
                 <div>
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#221010] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider mb-2">
                     <Tractor className="w-3.5 h-3.5" />
-                    Agricultural Machinery &amp; Implements Inventory
+                    <span>{resolvedSettings.inventoryBadge}</span>
                   </div>
                   <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
-                    FARMING MACHINES &amp; TRACTORS IN STOCK
+                    {resolvedSettings.inventoryTitle}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-xl">
-                    Explore brand new 4WD &amp; walking tractors, wheel loaders, mini excavators, disc ploughs, planters, boom sprayers, harvesters, balers, mills, and diesel water pumps from our official May 2026 catalog.
+                    {resolvedSettings.inventorySubtitle}
                   </p>
                 </div>
 
@@ -391,28 +395,37 @@ export default function App() {
               salesTeam={salesTeam}
               selectedSalesRepId={selectedSalesRepId}
               onSelectSalesRep={handleSelectSalesRep}
+              siteSettings={resolvedSettings}
             />
 
             {/* Mobile Field Service & Spare Parts */}
-            <ServicesAndParts onSuccessToast={showToast} />
+            <ServicesAndParts
+              siteSettings={resolvedSettings}
+              onSuccessToast={showToast}
+            />
 
             {/* Nationwide Warehouse & Inventory Network */}
-            <BotswanaRegions branches={branches} />
+            <BotswanaRegions
+              branches={branches}
+              siteSettings={resolvedSettings}
+            />
 
             {/* Customer Reviews & Feedback (Blank Until Customer Submissions) */}
             <Testimonials
               reviews={reviews}
+              siteSettings={resolvedSettings}
               onReviewAdded={(newReview) => setReviews((prev) => [newReview, ...prev])}
               onSuccessToast={showToast}
             />
 
             {/* Knowledge Base & FAQs */}
-            <FaqSection />
+            <FaqSection siteSettings={resolvedSettings} />
 
             {/* Interactive Contact & Quotation Form */}
             <ContactInquirySection
               inventory={inventory}
               salesTeam={salesTeam}
+              siteSettings={resolvedSettings}
               selectedSalesRepId={selectedSalesRepId}
               onSelectSalesRepId={setSelectedSalesRepId}
               selectedMachine={inquiryMachine}
@@ -422,6 +435,7 @@ export default function App() {
 
           {/* Footer */}
           <Footer
+            siteSettings={resolvedSettings}
             onNavigate={handleNavigate}
             onOpenQuickQuote={() => handleNavigate('contact')}
             onOpenPortal={openPortalView}

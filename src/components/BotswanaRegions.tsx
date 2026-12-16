@@ -1,29 +1,35 @@
 import React from 'react';
 import { MapPin, Phone, Warehouse, MessageCircle } from 'lucide-react';
 import { BOTSWANA_BRANCHES } from '../data/inventory';
-import type { BranchLocation } from '../types';
-import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import type { BranchLocation, SiteSettings } from '../types';
+import { buildWhatsAppUrl } from '../utils/contact';
+import { resolveSiteSettings } from '../utils/siteDefaults';
 
 interface BotswanaRegionsProps {
   branches?: BranchLocation[];
+  siteSettings?: SiteSettings;
 }
 
 export const BotswanaRegions: React.FC<BotswanaRegionsProps> = ({
   branches = BOTSWANA_BRANCHES,
+  siteSettings,
 }) => {
+  const settings = resolveSiteSettings(siteSettings);
+  const hqPhoneHref = `tel:${settings.phoneDisplay.replace(/\s+/g, '')}`;
+
   return (
     <section id="locations" className="scroll-mt-28 py-16 sm:py-20 bg-[#0a0b0e] border-t border-[#1e222e]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#241111] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider">
             <MapPin className="w-3.5 h-3.5" />
-            Nationwide Inventory Network
+            <span>{settings.locationsBadge}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
-            MAIN WAREHOUSE &amp; REGIONAL INVENTORY YARDS
+            {settings.locationsTitle}
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Operated from our Mmamashia Main Warehouse with regional equipment inventory in Kang, Francistown, and Palapye so Botswana’s farmers can inspect and collect machinery closer to their lands.
+            {settings.locationsSubtitle}
           </p>
         </div>
 
@@ -75,10 +81,10 @@ export const BotswanaRegions: React.FC<BotswanaRegionsProps> = ({
                         </a>
                       ) : (
                         <a
-                          href={RY_AGRI_CONTACT.phoneHref}
+                          href={hqPhoneHref}
                           className="text-gray-400 hover:text-gray-200 text-[11px]"
                         >
-                          Via HQ ({RY_AGRI_CONTACT.phoneDisplay})
+                          Via HQ ({settings.phoneDisplay})
                         </a>
                       )}
                     </div>
@@ -102,7 +108,8 @@ export const BotswanaRegions: React.FC<BotswanaRegionsProps> = ({
                       ) : (
                         <a
                           href={buildWhatsAppUrl(
-                            `Hello RY AGRI Botswana, I am inquiring about inventory in ${branch.name}.`
+                            `Hello RY AGRI Botswana, I am inquiring about inventory in ${branch.name}.`,
+                            settings.whatsappDisplay
                           )}
                           target="_blank"
                           rel="noopener noreferrer"

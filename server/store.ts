@@ -17,8 +17,12 @@ import type {
   ServiceRequestPayload,
   ServiceRequestRecord,
   ServiceRequestStatus,
+  SiteFaqItem,
+  SiteServiceCard,
   SiteSettings,
 } from '../src/types/index.ts';
+import { USER_ACTIVE_THRESHOLD_MS } from '../src/utils/activity.ts';
+import { DEFAULT_SITE_SETTINGS } from '../src/utils/siteDefaults.ts';
 import {
   hashPassword,
   isAdminRole,
@@ -27,14 +31,23 @@ import {
   validateUsername,
   verifyPassword,
 } from './auth.ts';
-import { sanitizeImageUrl, sanitizeWhatsAppUrl } from './uploads.ts';
+import { sanitizeImageUrl, sanitizeSafeWebUrl, sanitizeWhatsAppUrl } from './uploads.ts';
+
+export class PortalAccessError extends Error {
+  readonly statusCode: number;
+  constructor(message: string, statusCode = 403) {
+    super(message);
+    this.name = 'PortalAccessError';
+    this.statusCode = statusCode;
+  }
+}
 
 export interface StoredPortalUser extends PortalUserPublic {
   passwordHash: string;
 }
 
 const CATALOG_VERSION = 'ryagri-2026-v2';
-export const DEFAULT_HERO_BACKGROUND_URL = '/assets/catalog/field-tractor-trailer.jpg';
+export const DEFAULT_HERO_BACKGROUND_URL = DEFAULT_SITE_SETTINGS.heroBackgroundUrl;
 
 interface PortalDatabase {
   catalogVersion?: string;
@@ -79,12 +92,129 @@ function isCustomUserListing(item: MachineryItem): boolean {
   return imgs.some((u) => typeof u === 'string' && u.startsWith('/uploads/'));
 }
 
+function cleanSettingText(raw: unknown, fallback: string, maxLen = 600): string {
+  if (typeof raw !== 'string') {
+    return fallback;
+  }
+  return raw.trim().slice(0, maxLen);
+}
+
+function normalizeServiceCards(raw: unknown): SiteServiceCard[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_SITE_SETTINGS.serviceCards.map((c) => ({ ...c }));
+  }
+  const cleaned = raw
+    .slice(0, 6)
+    .map((card) => ({
+      title: String((card as SiteServiceCard)?.title || '').trim().slice(0, 120),
+      description: String((card as SiteServiceCard)?.description || '').trim().slice(0, 500),
+      highlight: String((card as SiteServiceCard)?.highlight || '').trim().slice(0, 120),
+    }))
+    .filter((card) => card.title && card.description);
+
+  return cleaned.length > 0
+    ? cleaned
+    : DEFAULT_SITE_SETTINGS.serviceCards.map((c) => ({ ...c }));
+}
+
+function normalizeFaqs(raw: unknown): SiteFaqItem[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_SITE_SETTINGS.faqs.map((f) => ({ ...f }));
+  }
+  return raw
+    .slice(0, 30)
+    .map((item) => ({
+      question: String((item as SiteFaqItem)?.question || '').trim().slice(0, 240),
+      answer: String((item as SiteFaqItem)?.answer || '').trim().slice(0, 1200),
+    }))
+    .filter((item) => item.question && item.answer);
+}
+
 function normalizeSiteSettings(raw?: Partial<SiteSettings>): SiteSettings {
-  const hero = sanitizeImageUrl(String(raw?.heroBackgroundUrl || '')) || DEFAULT_HERO_BACKGROUND_URL;
+  const s = raw || {};
+  const hero =
+    sanitizeImageUrl(String(s.heroBackgroundUrl || '')) ||
+    DEFAULT_SITE_SETTINGS.heroBackgroundUrl;
+  const logo =
+    sanitizeImageUrl(String(s.logoUrl || '')) || DEFAULT_SITE_SETTINGS.logoUrl;
+  const catalogPdfUrl =
+    s.catalogPdfUrl === undefined
+      ? DEFAULT_SITE_SETTINGS.catalogPdfUrl
+      : s.catalogPdfUrl.trim() === ''
+        ? ''
+        : sanitizeSafeWebUrl(s.catalogPdfUrl, true) || DEFAULT_SITE_SETTINGS.catalogPdfUrl;
+  const websiteUrl =
+    s.websiteUrl === undefined
+      ? DEFAULT_SITE_SETTINGS.websiteUrl
+      : s.websiteUrl.trim() === ''
+        ? ''
+        : sanitizeSafeWebUrl(s.websiteUrl, false) || DEFAULT_SITE_SETTINGS.websiteUrl;
+  const facebookUrl =
+    s.facebookUrl === undefined
+      ? DEFAULT_SITE_SETTINGS.facebookUrl
+      : s.facebookUrl.trim() === ''
+        ? ''
+        : sanitizeSafeWebUrl(s.facebookUrl, false) || DEFAULT_SITE_SETTINGS.facebookUrl;
+
   return {
+    companyName: cleanSettingText(s.companyName, DEFAULT_SITE_SETTINGS.companyName, 80) || DEFAULT_SITE_SETTINGS.companyName,
+    tagline: cleanSettingText(s.tagline, DEFAULT_SITE_SETTINGS.tagline, 120),
+    logoUrl: logo,
     heroBackgroundUrl: hero,
-    updatedAt: raw?.updatedAt,
-    updatedBy: raw?.updatedBy,
+    heroHeadlinePrefix: cleanSettingText(s.heroHeadlinePrefix, DEFAULT_SITE_SETTINGS.heroHeadlinePrefix, 60),
+    heroHeadlineHighlight: cleanSettingText(s.heroHeadlineHighlight, DEFAULT_SITE_SETTINGS.heroHeadlineHighlight, 60),
+    heroHeadlineSuffix: cleanSettingText(s.heroHeadlineSuffix, DEFAULT_SITE_SETTINGS.heroHeadlineSuffix, 60),
+    heroDescription: cleanSettingText(s.heroDescription, DEFAULT_SITE_SETTINGS.heroDescription, 900),
+    catalogPdfUrl,
+
+    address: cleanSettingText(s.address, DEFAULT_SITE_SETTINGS.address, 160),
+    phoneDisplay: cleanSettingText(s.phoneDisplay, DEFAULT_SITE_SETTINGS.phoneDisplay, 60),
+    whatsappDisplay: cleanSettingText(s.whatsappDisplay, DEFAULT_SITE_SETTINGS.whatsappDisplay, 60),
+    harvestHotline: cleanSettingText(s.harvestHotline, DEFAULT_SITE_SETTINGS.harvestHotline, 60),
+    email: cleanSettingText(s.email, DEFAULT_SITE_SETTINGS.email, 120),
+    websiteDisplay: cleanSettingText(s.websiteDisplay, DEFAULT_SITE_SETTINGS.websiteDisplay, 120),
+    websiteUrl,
+    facebookUrl,
+    hoursWeekday: cleanSettingText(s.hoursWeekday, DEFAULT_SITE_SETTINGS.hoursWeekday, 100),
+    hoursSaturday: cleanSettingText(s.hoursSaturday, DEFAULT_SITE_SETTINGS.hoursSaturday, 100),
+
+    inventoryBadge: cleanSettingText(s.inventoryBadge, DEFAULT_SITE_SETTINGS.inventoryBadge, 120),
+    inventoryTitle: cleanSettingText(s.inventoryTitle, DEFAULT_SITE_SETTINGS.inventoryTitle, 140),
+    inventorySubtitle: cleanSettingText(s.inventorySubtitle, DEFAULT_SITE_SETTINGS.inventorySubtitle, 500),
+
+    salesTeamBadge: cleanSettingText(s.salesTeamBadge, DEFAULT_SITE_SETTINGS.salesTeamBadge, 120),
+    salesTeamTitle: cleanSettingText(s.salesTeamTitle, DEFAULT_SITE_SETTINGS.salesTeamTitle, 140),
+    salesTeamSubtitle: cleanSettingText(s.salesTeamSubtitle, DEFAULT_SITE_SETTINGS.salesTeamSubtitle, 500),
+
+    servicesBadge: cleanSettingText(s.servicesBadge, DEFAULT_SITE_SETTINGS.servicesBadge, 120),
+    servicesTitle: cleanSettingText(s.servicesTitle, DEFAULT_SITE_SETTINGS.servicesTitle, 140),
+    servicesSubtitle: cleanSettingText(s.servicesSubtitle, DEFAULT_SITE_SETTINGS.servicesSubtitle, 500),
+    serviceCards: normalizeServiceCards(s.serviceCards),
+
+    locationsBadge: cleanSettingText(s.locationsBadge, DEFAULT_SITE_SETTINGS.locationsBadge, 120),
+    locationsTitle: cleanSettingText(s.locationsTitle, DEFAULT_SITE_SETTINGS.locationsTitle, 140),
+    locationsSubtitle: cleanSettingText(s.locationsSubtitle, DEFAULT_SITE_SETTINGS.locationsSubtitle, 500),
+
+    reviewsBadge: cleanSettingText(s.reviewsBadge, DEFAULT_SITE_SETTINGS.reviewsBadge, 120),
+    reviewsTitle: cleanSettingText(s.reviewsTitle, DEFAULT_SITE_SETTINGS.reviewsTitle, 140),
+    reviewsSubtitle: cleanSettingText(s.reviewsSubtitle, DEFAULT_SITE_SETTINGS.reviewsSubtitle, 500),
+
+    faqBadge: cleanSettingText(s.faqBadge, DEFAULT_SITE_SETTINGS.faqBadge, 120),
+    faqTitle: cleanSettingText(s.faqTitle, DEFAULT_SITE_SETTINGS.faqTitle, 140),
+    faqSubtitle: cleanSettingText(s.faqSubtitle, DEFAULT_SITE_SETTINGS.faqSubtitle, 500),
+    faqs: normalizeFaqs(s.faqs),
+
+    contactBadge: cleanSettingText(s.contactBadge, DEFAULT_SITE_SETTINGS.contactBadge, 120),
+    contactTitle: cleanSettingText(s.contactTitle, DEFAULT_SITE_SETTINGS.contactTitle, 140),
+    contactSubtitle: cleanSettingText(s.contactSubtitle, DEFAULT_SITE_SETTINGS.contactSubtitle, 500),
+    fundingBadgeText: cleanSettingText(s.fundingBadgeText, DEFAULT_SITE_SETTINGS.fundingBadgeText, 120),
+
+    footerAboutText: cleanSettingText(s.footerAboutText, DEFAULT_SITE_SETTINGS.footerAboutText, 500),
+    footerLineupSummary: cleanSettingText(s.footerLineupSummary, DEFAULT_SITE_SETTINGS.footerLineupSummary, 600),
+    footerCopyrightText: cleanSettingText(s.footerCopyrightText, DEFAULT_SITE_SETTINGS.footerCopyrightText, 200),
+
+    updatedAt: s.updatedAt,
+    updatedBy: s.updatedBy,
   };
 }
 
@@ -459,27 +589,112 @@ export class PortalStore {
     });
   }
 
-  // Site Settings (Hero Background Picture)
+  async recordUserActivity(
+    userId: string,
+    event: 'login' | 'heartbeat' | 'logout'
+  ): Promise<PortalUserPublic | null> {
+    return this.runSerialized(async (db) => {
+      const user = db.users.find((u) => u.id === userId);
+      if (!user || !user.active) {
+        return null;
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+
+      if (event === 'login') {
+        user.lastLoginAt = nowIso;
+        user.sessionStartedAt = nowIso;
+        user.lastActiveAt = nowIso;
+        user.loggedOutAt = undefined;
+      } else if (event === 'heartbeat') {
+        const lastActiveMs = user.lastActiveAt ? Date.parse(user.lastActiveAt) : Number.NaN;
+        const loggedOutMs = user.loggedOutAt ? Date.parse(user.loggedOutAt) : Number.NaN;
+        const wasOffline =
+          !Number.isFinite(lastActiveMs) ||
+          !user.sessionStartedAt ||
+          (Number.isFinite(loggedOutMs) && loggedOutMs >= lastActiveMs) ||
+          nowMs - lastActiveMs > USER_ACTIVE_THRESHOLD_MS;
+
+        if (wasOffline) {
+          user.sessionStartedAt = nowIso;
+        }
+        user.lastActiveAt = nowIso;
+        user.loggedOutAt = undefined;
+      } else if (event === 'logout') {
+        user.loggedOutAt = nowIso;
+      }
+
+      await this.persist(db);
+      return toPublicUser(user);
+    });
+  }
+
+  // Site Settings (Full Website Content & Appearance)
   async getSiteSettings(): Promise<SiteSettings> {
     const db = await this.ensureInitialized();
     return normalizeSiteSettings(db.siteSettings);
   }
 
   async updateSiteSettings(
-    patch: Partial<SiteSettings>,
+    patch: Partial<SiteSettings> & { resetToDefaults?: boolean },
     updatedBy: string
   ): Promise<SiteSettings> {
-    const heroUrl = sanitizeImageUrl(String(patch.heroBackgroundUrl || ''));
-    if (!heroUrl) {
-      throw new Error('Please upload or provide a valid heading background image.');
+    if (patch.resetToDefaults) {
+      return this.runSerialized(async (db) => {
+        const nextSettings: SiteSettings = normalizeSiteSettings({
+          ...DEFAULT_SITE_SETTINGS,
+          updatedAt: new Date().toISOString(),
+          updatedBy,
+        });
+        db.siteSettings = nextSettings;
+        await this.persist(db);
+        return nextSettings;
+      });
+    }
+
+    if (patch.heroBackgroundUrl !== undefined) {
+      const heroUrl = sanitizeImageUrl(String(patch.heroBackgroundUrl || ''));
+      if (!heroUrl) {
+        throw new Error('Please upload or provide a valid heading background image.');
+      }
+    }
+
+    if (patch.logoUrl !== undefined && String(patch.logoUrl).trim() !== '') {
+      const logoUrl = sanitizeImageUrl(String(patch.logoUrl || ''));
+      if (!logoUrl) {
+        throw new Error('Please upload or provide a valid company logo image.');
+      }
+    }
+
+    if (patch.websiteUrl !== undefined && String(patch.websiteUrl).trim() !== '') {
+      if (!sanitizeSafeWebUrl(String(patch.websiteUrl), false)) {
+        throw new Error('Website URL must start with http:// or https://.');
+      }
+    }
+
+    if (patch.facebookUrl !== undefined && String(patch.facebookUrl).trim() !== '') {
+      if (!sanitizeSafeWebUrl(String(patch.facebookUrl), false)) {
+        throw new Error('Facebook URL must start with http:// or https://.');
+      }
+    }
+
+    if (patch.catalogPdfUrl !== undefined && String(patch.catalogPdfUrl).trim() !== '') {
+      if (!sanitizeSafeWebUrl(String(patch.catalogPdfUrl), true)) {
+        throw new Error('Catalog PDF URL must be an https:// link or a /assets/ or /uploads/ path.');
+      }
     }
 
     return this.runSerialized(async (db) => {
-      const nextSettings: SiteSettings = {
-        heroBackgroundUrl: heroUrl,
+      const current = normalizeSiteSettings(db.siteSettings);
+      const { resetToDefaults: _ignored, ...restPatch } = patch;
+      const merged: Partial<SiteSettings> = {
+        ...current,
+        ...restPatch,
         updatedAt: new Date().toISOString(),
         updatedBy,
       };
+      const nextSettings = normalizeSiteSettings(merged);
       db.siteSettings = nextSettings;
       await this.persist(db);
       return nextSettings;
@@ -684,14 +899,59 @@ export class PortalStore {
   }
 
   // Customer Inquiries & Service Requests
+  private assertCanAssistInquiry(record: CustomerInquiryRecord, actingUser: PortalUserPublic): void {
+    if (record.preferredSalesId && record.preferredSalesId !== actingUser.id) {
+      throw new PortalAccessError(
+        `This individual quote request is directed exclusively to ${
+          record.preferredSalesName || 'the chosen sales consultant'
+        }.`,
+        403
+      );
+    }
+    if (record.takenById && record.takenById !== actingUser.id) {
+      throw new PortalAccessError(
+        `This customer is already taken by ${record.takenByName || 'another team member'}. Only ${
+          record.takenByName || 'they'
+        } can assist this customer.`,
+        403
+      );
+    }
+  }
+
   async listInquiries(): Promise<CustomerInquiryRecord[]> {
     const db = await this.ensureInitialized();
     return [...db.inquiries].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  async listInquiriesForUser(actingUser: PortalUserPublic): Promise<CustomerInquiryRecord[]> {
+    const all = await this.listInquiries();
+    if (isAdminRole(actingUser.role)) {
+      return all;
+    }
+    return all.filter(
+      (inq) =>
+        !inq.preferredSalesId ||
+        inq.preferredSalesId === actingUser.id ||
+        inq.takenById === actingUser.id
+    );
+  }
+
   async findInquiryById(id: string): Promise<CustomerInquiryRecord | null> {
     const db = await this.ensureInitialized();
     return db.inquiries.find((item) => item.id === id) ?? null;
+  }
+
+  async assertUserCanAssistInquiry(
+    id: string,
+    actingUser: PortalUserPublic
+  ): Promise<CustomerInquiryRecord> {
+    const db = await this.ensureInitialized();
+    const record = db.inquiries.find((item) => item.id === id);
+    if (!record) {
+      throw new PortalAccessError('Customer inquiry not found.', 404);
+    }
+    this.assertCanAssistInquiry(record, actingUser);
+    return record;
   }
 
   async createInquiry(input: InquiryFormData): Promise<CustomerInquiryRecord> {
@@ -723,11 +983,15 @@ export class PortalStore {
         machineryId: matched?.id || input.machineryId || '',
         machineryName: matched?.name || (input.machineryName || '').trim().slice(0, 140),
         preferredSalesId: preferredRep?.id || '',
-        preferredSalesName: preferredRep?.displayName || (input.preferredSalesName || '').trim().slice(0, 80),
+        preferredSalesName: preferredRep?.displayName || '',
         inquiryType: input.inquiryType || 'Instant Price Quote',
         notes: (input.notes || '').trim().slice(0, 2000),
         status: 'New',
         assignedTo: preferredRep?.displayName || '',
+        takenById: preferredRep?.id || '',
+        takenByName: preferredRep?.displayName || '',
+        takenByUsername: preferredRep?.username || '',
+        takenAt: preferredRep ? now : undefined,
         internalNotes: '',
         sentQuotes: [],
         createdAt: now,
@@ -739,20 +1003,59 @@ export class PortalStore {
     });
   }
 
+  async claimInquiry(
+    id: string,
+    actingUser: PortalUserPublic
+  ): Promise<CustomerInquiryRecord> {
+    return this.runSerialized(async (db) => {
+      const record = db.inquiries.find((item) => item.id === id);
+      if (!record) {
+        throw new PortalAccessError('Customer inquiry not found.', 404);
+      }
+      this.assertCanAssistInquiry(record, actingUser);
+
+      if (!record.takenById) {
+        const now = new Date().toISOString();
+        record.takenById = actingUser.id;
+        record.takenByName = actingUser.displayName;
+        record.takenByUsername = actingUser.username;
+        record.takenAt = now;
+        record.assignedTo = actingUser.displayName;
+        record.updatedAt = now;
+        await this.persist(db);
+      }
+      return record;
+    });
+  }
+
   async updateInquiry(
     id: string,
-    patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string; email?: string }
+    patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string; email?: string },
+    actingUser?: PortalUserPublic
   ): Promise<CustomerInquiryRecord> {
     const validStatuses = new Set<InquiryStatus>(['New', 'Contacted', 'Quoted', 'Won', 'Archived']);
     return this.runSerialized(async (db) => {
       const record = db.inquiries.find((item) => item.id === id);
       if (!record) {
-        throw new Error('Customer inquiry not found.');
+        throw new PortalAccessError('Customer inquiry not found.', 404);
       }
+
+      if (actingUser) {
+        this.assertCanAssistInquiry(record, actingUser);
+        if (!record.takenById) {
+          const now = new Date().toISOString();
+          record.takenById = actingUser.id;
+          record.takenByName = actingUser.displayName;
+          record.takenByUsername = actingUser.username;
+          record.takenAt = now;
+          record.assignedTo = actingUser.displayName;
+        }
+      }
+
       if (patch.status && validStatuses.has(patch.status)) {
         record.status = patch.status;
       }
-      if (patch.assignedTo !== undefined) {
+      if (patch.assignedTo !== undefined && !record.takenById) {
         record.assignedTo = patch.assignedTo.trim().slice(0, 80);
       }
       if (patch.internalNotes !== undefined) {
@@ -769,13 +1072,27 @@ export class PortalStore {
 
   async addSentQuoteToInquiry(
     id: string,
-    quote: SentQuoteRecord
+    quote: SentQuoteRecord,
+    actingUser?: PortalUserPublic
   ): Promise<CustomerInquiryRecord> {
     return this.runSerialized(async (db) => {
       const record = db.inquiries.find((item) => item.id === id);
       if (!record) {
-        throw new Error('Customer inquiry not found.');
+        throw new PortalAccessError('Customer inquiry not found.', 404);
       }
+
+      if (actingUser) {
+        this.assertCanAssistInquiry(record, actingUser);
+        if (!record.takenById) {
+          const now = new Date().toISOString();
+          record.takenById = actingUser.id;
+          record.takenByName = actingUser.displayName;
+          record.takenByUsername = actingUser.username;
+          record.takenAt = now;
+          record.assignedTo = actingUser.displayName;
+        }
+      }
+
       if (!Array.isArray(record.sentQuotes)) {
         record.sentQuotes = [];
       }

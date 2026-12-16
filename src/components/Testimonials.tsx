@@ -7,20 +7,24 @@ import {
   ShieldCheck,
   Star,
 } from 'lucide-react';
-import type { CustomerReview } from '../types';
+import type { CustomerReview, SiteSettings } from '../types';
 import { submitCustomerReview } from '../services/api';
+import { resolveSiteSettings } from '../utils/siteDefaults';
 
 interface TestimonialsProps {
   reviews: CustomerReview[];
+  siteSettings?: SiteSettings;
   onReviewAdded: (review: CustomerReview) => void;
   onSuccessToast?: (msg: string) => void;
 }
 
 export const Testimonials: React.FC<TestimonialsProps> = ({
   reviews,
+  siteSettings,
   onReviewAdded,
   onSuccessToast,
 }) => {
+  const settings = resolveSiteSettings(siteSettings);
   const [author, setAuthor] = useState('');
   const [location, setLocation] = useState('');
   const [equipmentPurchased, setEquipmentPurchased] = useState('');
@@ -64,13 +68,13 @@ export const Testimonials: React.FC<TestimonialsProps> = ({
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#241111] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Customer Reviews &amp; Feedback</span>
+            <span>{settings.reviewsBadge}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
-            BOTSWANA CUSTOMER REVIEWS
+            {settings.reviewsTitle}
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Have you bought machinery, implements, or spare parts from RY AGRI Botswana? Share your honest feedback below for fellow farmers across Botswana.
+            {settings.reviewsSubtitle}
           </p>
         </div>
 

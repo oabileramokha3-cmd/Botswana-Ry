@@ -12,14 +12,23 @@ import {
   CalendarCheck
 } from 'lucide-react';
 import { BOTSWANA_DISTRICTS } from '../data/inventory';
-import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import type { SiteSettings } from '../types';
+import { buildWhatsAppUrl } from '../utils/contact';
+import { resolveSiteSettings } from '../utils/siteDefaults';
 import { submitServiceRequest } from '../services/api';
 
 interface ServicesAndPartsProps {
+  siteSettings?: SiteSettings;
   onSuccessToast: (msg: string) => void;
 }
 
-export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToast }) => {
+export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({
+  siteSettings,
+  onSuccessToast,
+}) => {
+  const settings = resolveSiteSettings(siteSettings);
+  const phoneHref = `tel:${settings.phoneDisplay.replace(/\s+/g, '')}`;
+  const cardIcons = [Truck, Cog, Clock];
   const [formSubmittedRef, setFormSubmittedRef] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -58,68 +67,43 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#241111] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider">
             <Wrench className="w-3.5 h-3.5" />
-            Nationwide After-Sales Support
+            <span>{settings.servicesBadge}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
-            MOBILE FIELD SERVICE &amp; GENUINE SPARE PARTS
+            {settings.servicesTitle}
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Never haul your tractor back to town. Our heavy-duty 4x4 mobile workshop vehicles travel directly to your lands and cattle posts across Botswana.
+            {settings.servicesSubtitle}
           </p>
         </div>
 
         {/* Feature Grid */}
         <div className="grid md:grid-cols-3 gap-6 mb-12">
-          {/* Card 1 */}
-          <div className="bg-[#12141c] border border-[#232838] rounded-2xl p-6 space-y-4 hover:border-red-600/40 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-red-950/80 border border-red-800 text-red-400 flex items-center justify-center">
-              <Truck className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-white">
-              On-Farm 4x4 Mobile Field Workshops
-            </h3>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              Equipped with heavy hydraulic presses, generators, oil evacuation pumps, and digital engine diagnostic units to perform full services right in your field.
-            </p>
-            <div className="pt-2 border-t border-white/5 text-[11px] text-gray-300 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Covers all 10 districts in Botswana</span>
-            </div>
-          </div>
-
-          {/* Card 2 */}
-          <div className="bg-[#12141c] border border-[#232838] rounded-2xl p-6 space-y-4 hover:border-red-600/40 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-red-950/80 border border-red-800 text-red-400 flex items-center justify-center">
-              <Cog className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-white">
-              P8.5M In-Stock Genuine Spare Parts
-            </h3>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              Full warehouse inventory of original fuel filters, hydraulic seal kits, boron disc blades, shear pins, alternator belts, and clutches stocked at our Mmamashia Main Warehouse with dispatch to Kang, Francistown, and Palapye.
-            </p>
-            <div className="pt-2 border-t border-white/5 text-[11px] text-gray-300 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Same-day collection or next-day courier dispatch</span>
-            </div>
-          </div>
-
-          {/* Card 3 */}
-          <div className="bg-[#12141c] border border-[#232838] rounded-2xl p-6 space-y-4 hover:border-red-600/40 transition-colors">
-            <div className="w-12 h-12 rounded-xl bg-red-950/80 border border-red-800 text-red-400 flex items-center justify-center">
-              <Clock className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-white">
-              Harvest Season Emergency Breakdown
-            </h3>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              During crucial planting and harvesting windows in Pandamatenga and Barolong, our rapid-response technicians operate extended 24/7 coverage.
-            </p>
-            <div className="pt-2 border-t border-white/5 text-[11px] text-gray-300 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Harvest hotline: +267 71 889 900</span>
-            </div>
-          </div>
+          {settings.serviceCards.map((card, idx) => {
+            const IconComponent = cardIcons[idx % cardIcons.length];
+            return (
+              <div
+                key={idx}
+                className="bg-[#12141c] border border-[#232838] rounded-2xl p-6 space-y-4 hover:border-red-600/40 transition-colors"
+              >
+                <div className="w-12 h-12 rounded-xl bg-red-950/80 border border-red-800 text-red-400 flex items-center justify-center">
+                  <IconComponent className="w-6 h-6" />
+                </div>
+                <h3 className="text-base font-bold text-white">
+                  {card.title}
+                </h3>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                  {card.description}
+                </p>
+                {card.highlight && (
+                  <div className="pt-2 border-t border-white/5 text-[11px] text-gray-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{card.highlight}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* Quick Service / Spare Parts Booking Form */}
@@ -135,17 +119,20 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
               </p>
             </div>
             <div className="text-xs font-semibold text-red-400 flex flex-wrap items-center gap-3">
-              <a href={RY_AGRI_CONTACT.phoneHref} className="flex items-center gap-1.5 hover:underline tabular-nums">
+              <a href={phoneHref} className="flex items-center gap-1.5 hover:underline tabular-nums">
                 <PhoneCall className="w-3.5 h-3.5" />
-                <span>Workshop Desk: {RY_AGRI_CONTACT.phoneDisplay}</span>
+                <span>Workshop Desk: {settings.phoneDisplay}</span>
               </a>
               <a
-                href={buildWhatsAppUrl('Hello RY AGRI Botswana, I need mobile field service or spare parts assistance.')}
+                href={buildWhatsAppUrl(
+                  'Hello RY AGRI Botswana, I need mobile field service or spare parts assistance.',
+                  settings.whatsappDisplay
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-emerald-400 hover:underline tabular-nums"
               >
-                WA: {RY_AGRI_CONTACT.whatsappDisplay}
+                WA: {settings.whatsappDisplay}
               </a>
             </div>
           </div>

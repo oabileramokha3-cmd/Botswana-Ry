@@ -13,11 +13,13 @@ import {
   Facebook,
 } from 'lucide-react';
 import { BOTSWANA_BRANCHES } from '../data/inventory';
-import type { BranchLocation, MachineryItem } from '../types';
-import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
+import type { BranchLocation, MachineryItem, SiteSettings } from '../types';
+import { buildWhatsAppUrl } from '../utils/contact';
+import { resolveSiteSettings } from '../utils/siteDefaults';
 
 interface HeaderProps {
   branches?: BranchLocation[];
+  siteSettings?: SiteSettings;
   onNavigate: (sectionId: string) => void;
   comparedItems: MachineryItem[];
   onOpenCompare: () => void;
@@ -26,6 +28,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   branches = BOTSWANA_BRANCHES,
+  siteSettings,
   onNavigate,
   comparedItems,
   onOpenCompare,
@@ -33,6 +36,9 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [branchesDropdownOpen, setBranchesDropdownOpen] = useState(false);
+  const settings = resolveSiteSettings(siteSettings);
+  const phoneHref = `tel:${settings.phoneDisplay.replace(/\s+/g, '')}`;
+  const whatsappHref = buildWhatsAppUrl(undefined, settings.whatsappDisplay);
 
   const handleNavClick = (sectionId: string) => {
     onNavigate(sectionId);
@@ -47,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden sm:flex items-center gap-4 flex-wrap">
             <span className="flex items-center gap-1.5 font-medium text-red-100">
               <ShieldCheck className="w-3.5 h-3.5 text-red-300" />
-              {RY_AGRI_CONTACT.tagline} &middot; Mmamashia
+              {settings.tagline} &middot; Mmamashia
             </span>
             <span className="hidden lg:inline-block text-red-300">|</span>
             <span className="hidden lg:flex items-center gap-1.5 text-red-100">
@@ -58,65 +64,64 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3 sm:gap-4 text-xs font-semibold">
             <a
-              href={RY_AGRI_CONTACT.phoneHref}
+              href={phoneHref}
               className="flex items-center gap-1 text-white hover:text-red-200 transition-colors whitespace-nowrap"
             >
               <Phone className="w-3.5 h-3.5" />
               <span className="hidden md:inline">Office:</span>
-              <span className="tabular-nums">{RY_AGRI_CONTACT.phoneDisplay}</span>
+              <span className="tabular-nums">{settings.phoneDisplay}</span>
             </a>
             <span className="text-red-300" aria-hidden="true">|</span>
             <a
-              href={buildWhatsAppUrl()}
+              href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1 text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span className="tabular-nums">WhatsApp: {RY_AGRI_CONTACT.whatsappDisplay}</span>
+              <span className="tabular-nums">WhatsApp: {settings.whatsappDisplay}</span>
             </a>
-            <span className="hidden sm:inline text-red-300" aria-hidden="true">|</span>
-            <a
-              href={RY_AGRI_CONTACT.facebookUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="RY AGRI Botswana on Facebook"
-              className="hidden sm:flex items-center gap-1 text-red-100 hover:text-white transition-colors whitespace-nowrap"
-            >
-              <Facebook className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Facebook</span>
-            </a>
+            {settings.facebookUrl && (
+              <>
+                <span className="hidden sm:inline text-red-300" aria-hidden="true">|</span>
+                <a
+                  href={settings.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${settings.companyName} on Facebook`}
+                  className="hidden sm:flex items-center gap-1 text-red-100 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  <Facebook className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Facebook</span>
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       {/* Main Header Navigation */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3 sm:gap-8">
         {/* Brand Logo */}
         <button
           type="button"
           onClick={() => handleNavClick('hero')}
-          className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none text-left min-w-0 shrink"
-          aria-label="RY AGRI Botswana Home"
+          className="flex items-center gap-1.5 sm:gap-3 cursor-pointer group select-none text-left min-w-0 flex-1 lg:flex-initial"
+          aria-label={`${settings.companyName} Home`}
         >
-          <div className="h-8 sm:h-11 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded-full bg-white flex items-center justify-center shadow-lg shadow-red-950/60 border border-red-500/40 group-hover:scale-[1.03] transition-transform shrink-0">
+          <div className="h-7 sm:h-11 px-1 sm:px-1.5 py-0.5 sm:py-1 rounded-full bg-white flex items-center justify-center shadow-lg shadow-red-950/60 border border-red-500/40 group-hover:scale-[1.03] transition-transform shrink-0">
             <img
-              src={RY_AGRI_CONTACT.logoUrl}
-              alt="RY AGRI Botswana Logo"
+              src={settings.logoUrl}
+              alt={`${settings.companyName} Logo`}
               className="h-full w-auto object-contain rounded-full"
             />
           </div>
-          <div className="flex flex-col min-w-0">
-            <div className="flex items-baseline gap-1 sm:gap-1.5 whitespace-nowrap">
-              <span className="text-base sm:text-2xl font-black tracking-tight text-white font-heading">
-                RY AGRI
-              </span>
-              <span className="text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest font-bold text-red-500">
-                BOTSWANA
-              </span>
-            </div>
+          <div className="flex flex-col min-w-0 flex-1">
+            <span className="block text-sm sm:text-2xl font-black tracking-tight text-white font-heading truncate">
+              {settings.companyName}
+            </span>
             <span className="hidden sm:block text-[10px] text-gray-400 font-medium tracking-wide whitespace-nowrap">
-              No 4, Lot 28, Mmamashia &middot; Field Service
+              {settings.address} &middot; Field Service
             </span>
           </div>
         </button>
@@ -320,33 +325,35 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="pt-3 border-t border-[#222530] text-xs text-gray-400 space-y-2">
             <div className="flex items-center gap-2">
               <MapPin className="w-3.5 h-3.5 text-red-500 shrink-0" />
-              <span>HQ: {RY_AGRI_CONTACT.address}</span>
+              <span>HQ: {settings.address}</span>
             </div>
             <div className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-red-500 shrink-0" />
               <span>
-                Phone: {RY_AGRI_CONTACT.phoneDisplay} / WhatsApp: {RY_AGRI_CONTACT.whatsappDisplay}
+                Phone: {settings.phoneDisplay} / WhatsApp: {settings.whatsappDisplay}
               </span>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               <a
-                href={buildWhatsAppUrl()}
+                href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold text-xs"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp {RY_AGRI_CONTACT.whatsappDisplay}</span>
+                <span>WhatsApp {settings.whatsappDisplay}</span>
               </a>
-              <a
-                href={RY_AGRI_CONTACT.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1877F2]/20 border border-[#1877F2]/40 text-blue-300 font-semibold text-xs"
-              >
-                <Facebook className="w-3.5 h-3.5" />
-                <span>Facebook Page</span>
-              </a>
+              {settings.facebookUrl && (
+                <a
+                  href={settings.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1877F2]/20 border border-[#1877F2]/40 text-blue-300 font-semibold text-xs"
+                >
+                  <Facebook className="w-3.5 h-3.5" />
+                  <span>Facebook Page</span>
+                </a>
+              )}
             </div>
           </div>
         </div>

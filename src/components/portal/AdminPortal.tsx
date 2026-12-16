@@ -4,7 +4,7 @@ import {
   Eye,
   EyeOff,
   FileText,
-  Image as ImageIcon,
+  Globe,
   KeyRound,
   Lock,
   LogOut,
@@ -19,6 +19,7 @@ import {
 import type {
   BranchLocation,
   CustomerInquiryRecord,
+  CustomerReview,
   MachineryItem,
   PortalUserPublic,
   ServiceRequestRecord,
@@ -31,6 +32,8 @@ import {
   fetchPortalRequests,
   fetchStaffAccounts,
   loginPortal,
+  logoutPortal,
+  sendPortalHeartbeat,
   type PortalSession,
 } from '../../services/api';
 import { RequestsManager } from './RequestsManager';
@@ -48,6 +51,8 @@ interface AdminPortalProps {
   onBranchesUpdated: (nextBranches: BranchLocation[]) => void;
   siteSettings: SiteSettings;
   onSiteSettingsUpdated: (nextSettings: SiteSettings) => void;
+  reviews: CustomerReview[];
+  onReviewsUpdated: (nextReviews: CustomerReview[]) => void;
   onPublicCatalogRefresh: () => void;
   onBackToStorefront: () => void;
   onToast: (msg: string) => void;
@@ -72,6 +77,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onBranchesUpdated,
   siteSettings,
   onSiteSettingsUpdated,
+  reviews,
+  onReviewsUpdated,
   onPublicCatalogRefresh,
   onBackToStorefront,
   onToast,
@@ -165,6 +172,30 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
   }, [session?.token]);
 
+  useEffect(() => {
+    if (!session?.token) return;
+    let active = true;
+
+    const ping = async () => {
+      try {
+        await sendPortalHeartbeat(session.token);
+        if (active && activeTab === 'staff' && isAdminRole(session.user.role)) {
+          const staffData = await fetchStaffAccounts(session.token);
+          if (active) setStaffUsers(staffData.users);
+        }
+      } catch {
+        // Ignore transient network errors on background heartbeat
+      }
+    };
+
+    ping();
+    const timer = window.setInterval(ping, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [session?.token, activeTab]);
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -182,6 +213,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   };
 
   const handleSignOut = () => {
+    if (session?.token) {
+      logoutPortal(session.token).catch(() => undefined);
+    }
     onSessionChange(null);
     setInquiries([]);
     setServiceRequests([]);
@@ -382,8 +416,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     },
     {
       id: 'appearance',
-      label: 'Website Header',
-      icon: <ImageIcon className="w-4 h-4" />,
+      label: 'Website Editor',
+      icon: <Globe className="w-4 h-4" />,
       adminOnly: true,
     },
   ];
@@ -534,20 +568,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {activeTab === 'requests' && 'Customer Enquiries & Quotation Dispatch'}
               {activeTab === 'machinery' && 'Machinery Inventory & Pictures'}
               {activeTab === 'branches' && 'Mmamashia Main Warehouse & Regional Yards'}
-              {activeTab === 'staff' && 'Sales Team Profiles, Staff & Passwords'}
-              {activeTab === 'appearance' && 'Website Heading Background Picture'}
+              {activeTab === 'staff' && 'Sales Team Profiles, Activity & Passwords'}
+              {activeTab === 'appearance' && 'Website Editor & Content Manager'}
             </h1>
             <p className="text-xs text-gray-400">
               {activeTab === 'requests' &&
-                'View customer enquiries, upload prepared quotation PDFs/images, and send them to customer email or WhatsApp.'}
+                'View customer enquiries, take available requests exclusively, upload quotations, and send via email or WhatsApp.'}
               {activeTab === 'machinery' &&
                 'Upload equipment photos, update BWP pricing, and manage tractor & implement stock.'}
               {activeTab === 'branches' &&
                 'Manage Mmamashia Main Warehouse plus Kang, Francistown, and Palapye phone numbers and yard info.'}
               {activeTab === 'staff' &&
-                'Create sales team accounts, set passwords manually, upload team photos & WhatsApp links, and publish reps on the website.'}
+                'Monitor who is active or inactive, manage sales profiles & photos, and create or reset staff passwords.'}
               {activeTab === 'appearance' &&
-                'Upload or select the background picture shown behind the main website heading banner.'}
+                'Edit every section, logo, hero picture, contact detail, FAQ item, and customer review on the public website.'}
             </p>
           </div>
 
@@ -566,6 +600,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'requests' && (
             <RequestsManager
               token={session.token}
+              currentUser={session.user}
               smtpConfigured={smtpConfigured}
               inquiries={inquiries}
               serviceRequests={serviceRequests}
@@ -605,6 +640,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               branches={branches}
               users={staffUsers}
               onUsersUpdated={setStaffUsers}
+              onRefreshStaff={() => loadPortalData(session)}
               onSalesTeamChanged={onPublicCatalogRefresh}
               onToast={onToast}
             />
@@ -615,6 +651,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               token={session.token}
               siteSettings={siteSettings}
               onSiteSettingsUpdated={onSiteSettingsUpdated}
+              reviews={reviews}
+              onReviewsUpdated={onReviewsUpdated}
               onToast={onToast}
             />
           )}

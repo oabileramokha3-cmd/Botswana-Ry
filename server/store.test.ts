@@ -288,3 +288,144 @@ test('Upload validators enforce image/PDF magic bytes and safe URLs', async () =
     assert.equal(sanitizeWhatsAppUrl('https://wa.me/26771000000', ''), 'https://wa.me/26771000000');
   });
 });
+
+test('PortalStore enforces individual quote routing, taken locks, activity lifecycle, and full site settings reset', async () => {
+  await withTempDir(async (dir) => {
+    const store = new PortalStore(path.join(dir, 'db.json'));
+
+    const admin = await store.registerInitialAdmin({
+      username: 'main.admin',
+      displayName: 'Dealership Admin',
+      password: 'AdminPassword2026!',
+    });
+
+    const repA = await store.createUser(
+      {
+        username: 'rep.a',
+        displayName: 'Neo M.',
+        password: 'StaffPassword1!',
+        role: 'staff',
+        branch: 'Mmamashia Main Warehouse & Head Office',
+        showOnWebsite: true,
+      },
+      admin.username
+    );
+
+    const repB = await store.createUser(
+      {
+        username: 'rep.b',
+        displayName: 'Tshepo K.',
+        password: 'StaffPassword2!',
+        role: 'staff',
+        branch: 'Francistown, Botswana',
+        showOnWebsite: true,
+      },
+      admin.username
+    );
+
+    // Activity lifecycle: login -> heartbeat -> logout
+    const afterLogin = await store.recordUserActivity(repA.id, 'login');
+    assert.ok(afterLogin?.lastLoginAt);
+    assert.ok(afterLogin?.sessionStartedAt);
+    assert.ok(afterLogin?.lastActiveAt);
+    assert.equal(afterLogin?.loggedOutAt, undefined);
+
+    const afterHeartbeat = await store.recordUserActivity(repA.id, 'heartbeat');
+    assert.ok(afterHeartbeat?.lastActiveAt);
+
+    const afterLogout = await store.recordUserActivity(repA.id, 'logout');
+    assert.ok(afterLogout?.loggedOutAt);
+
+    // Individual inquiry directed to repA: auto-locked to repA, hidden from repB, visible to repA & Admin
+    const individualInq = await store.createInquiry({
+      fullName: 'Lorato Farmer',
+      phone: '+267 74 555 001',
+      email: 'lorato@farm.bw',
+      district: 'Kgatleng (Mochudi, Oodi, Mmamashia)',
+      farmingType: 'Commercial Arable',
+      machineryId: 'wheeled-tractor-rn-rk-rd',
+      preferredSalesId: repA.id,
+      inquiryType: 'Instant Price Quote',
+      notes: 'Direct request for Neo',
+    });
+    assert.equal(individualInq.takenById, repA.id);
+    assert.equal(individualInq.takenByName, 'Neo M.');
+
+    // General inquiry: visible to all, initially unclaimed
+    const generalInq = await store.createInquiry({
+      fullName: 'Kabelo Ranch',
+      phone: '+267 74 555 002',
+      email: 'kabelo@farm.bw',
+      district: 'Central (Mahalapye, Palapye, Serowe, Bobonong, Tuli Block)',
+      farmingType: 'Cattle Ranching',
+      machineryId: 'wheeled-tractor-rn-rk-rd',
+      inquiryType: 'Pro-Forma Invoice (Bank / CEDA / NDB)',
+      notes: 'General quote request',
+    });
+    assert.equal(generalInq.takenById, '');
+
+    const repAList = await store.listInquiriesForUser(repA);
+    const repBList = await store.listInquiriesForUser(repB);
+    const adminList = await store.listInquiriesForUser(admin);
+    assert.equal(repAList.length, 2);
+    assert.equal(adminList.length, 2);
+    assert.equal(repBList.length, 1);
+    assert.equal(repBList[0].id, generalInq.id);
+
+    // Rep B and Admin cannot assist repA's directed inquiry
+    await assert.rejects(
+      store.updateInquiry(individualInq.id, { status: 'Contacted' }, repB),
+      /directed exclusively to Neo M\./i
+    );
+    await assert.rejects(
+      store.updateInquiry(individualInq.id, { status: 'Contacted' }, admin),
+      /directed exclusively to Neo M\./i
+    );
+
+    // Rep B claims general inquiry -> locked to Rep B -> Rep A and Admin are blocked
+    const claimedGeneral = await store.claimInquiry(generalInq.id, repB);
+    assert.equal(claimedGeneral.takenById, repB.id);
+    assert.equal(claimedGeneral.takenByName, 'Tshepo K.');
+
+    await assert.rejects(
+      store.claimInquiry(generalInq.id, repA),
+      /already taken by Tshepo K\./i
+    );
+    await assert.rejects(
+      store.updateInquiry(generalInq.id, { internalNotes: 'Hijack' }, admin),
+      /already taken by Tshepo K\./i
+    );
+
+    const updatedByOwner = await store.updateInquiry(
+      generalInq.id,
+      { status: 'Contacted', internalNotes: 'Called customer.' },
+      repB
+    );
+    assert.equal(updatedByOwner.status, 'Contacted');
+
+    // Full SiteSettings update + validation + resetToDefaults
+    await assert.rejects(
+      store.updateSiteSettings({ websiteUrl: 'javascript:alert(1)' }, admin.username),
+      /http:\/\/ or https:\/\//i
+    );
+
+    const updatedSite = await store.updateSiteSettings(
+      {
+        companyName: 'RY AGRI BOTSWANA HQ',
+        phoneDisplay: '+267 74 999 000',
+        heroHeadlinePrefix: 'CUSTOM HEADLINE',
+        faqs: [{ question: 'Do you deliver to Kang?', answer: 'Yes, weekly dispatch.' }],
+      },
+      admin.username
+    );
+    assert.equal(updatedSite.companyName, 'RY AGRI BOTSWANA HQ');
+    assert.equal(updatedSite.phoneDisplay, '+267 74 999 000');
+    assert.equal(updatedSite.heroHeadlinePrefix, 'CUSTOM HEADLINE');
+    assert.equal(updatedSite.faqs?.length, 1);
+
+    const resetSite = await store.updateSiteSettings({ resetToDefaults: true }, admin.username);
+    assert.equal(resetSite.companyName, 'RY AGRI Botswana');
+    assert.ok((resetSite.faqs?.length ?? 0) >= 4);
+  });
+});
+

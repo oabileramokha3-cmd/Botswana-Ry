@@ -152,6 +152,10 @@ export interface PortalUserPublic {
   whatsapp?: string;
   whatsappLink?: string;
   showOnWebsite?: boolean;
+  lastLoginAt?: string;
+  sessionStartedAt?: string;
+  lastActiveAt?: string;
+  loggedOutAt?: string;
   createdAt: string;
   updatedAt: string;
   createdBy: string;
@@ -167,8 +171,74 @@ export interface SalesRepPublic {
   whatsappUrl: string;
 }
 
+export interface SiteFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface SiteServiceCard {
+  title: string;
+  description: string;
+  highlight: string;
+}
+
 export interface SiteSettings {
+  companyName?: string;
+  tagline?: string;
+  logoUrl?: string;
   heroBackgroundUrl: string;
+  heroHeadlinePrefix?: string;
+  heroHeadlineHighlight?: string;
+  heroHeadlineSuffix?: string;
+  heroDescription?: string;
+  catalogPdfUrl?: string;
+
+  address?: string;
+  phoneDisplay?: string;
+  whatsappDisplay?: string;
+  harvestHotline?: string;
+  email?: string;
+  websiteDisplay?: string;
+  websiteUrl?: string;
+  facebookUrl?: string;
+  hoursWeekday?: string;
+  hoursSaturday?: string;
+
+  inventoryBadge?: string;
+  inventoryTitle?: string;
+  inventorySubtitle?: string;
+
+  salesTeamBadge?: string;
+  salesTeamTitle?: string;
+  salesTeamSubtitle?: string;
+
+  servicesBadge?: string;
+  servicesTitle?: string;
+  servicesSubtitle?: string;
+  serviceCards?: SiteServiceCard[];
+
+  locationsBadge?: string;
+  locationsTitle?: string;
+  locationsSubtitle?: string;
+
+  reviewsBadge?: string;
+  reviewsTitle?: string;
+  reviewsSubtitle?: string;
+
+  faqBadge?: string;
+  faqTitle?: string;
+  faqSubtitle?: string;
+  faqs?: SiteFaqItem[];
+
+  contactBadge?: string;
+  contactTitle?: string;
+  contactSubtitle?: string;
+  fundingBadgeText?: string;
+
+  footerAboutText?: string;
+  footerLineupSummary?: string;
+  footerCopyrightText?: string;
+
   updatedAt?: string;
   updatedBy?: string;
 }
@@ -180,6 +250,10 @@ export interface CustomerInquiryRecord extends InquiryFormData {
   referenceId: string;
   status: InquiryStatus;
   assignedTo: string;
+  takenById?: string;
+  takenByName?: string;
+  takenByUsername?: string;
+  takenAt?: string;
   internalNotes: string;
   sentQuotes?: SentQuoteRecord[];
   createdAt: string;
