@@ -21,6 +21,7 @@ import type {
   SiteServiceCard,
   SiteSettings,
 } from '../src/types/index.ts';
+import { DEFAULT_SALES_TEAM_SEED } from '../src/data/salesTeamSeed.ts';
 import { USER_ACTIVE_THRESHOLD_MS } from '../src/utils/activity.ts';
 import { DEFAULT_SITE_SETTINGS } from '../src/utils/siteDefaults.ts';
 import {
@@ -47,10 +48,13 @@ export interface StoredPortalUser extends PortalUserPublic {
 }
 
 const CATALOG_VERSION = 'ryagri-2026-v2';
+const SALES_TEAM_SEED_VERSION = 'ryagri-sales-team-2026-v1';
+export const PENDING_PASSWORD_HASH = 'PENDING_ADMIN_PASSWORD_SETUP';
 export const DEFAULT_HERO_BACKGROUND_URL = DEFAULT_SITE_SETTINGS.heroBackgroundUrl;
 
 interface PortalDatabase {
   catalogVersion?: string;
+  salesTeamSeededVersion?: string;
   users: StoredPortalUser[];
   inventory: MachineryItem[];
   branches: BranchLocation[];
@@ -60,9 +64,16 @@ interface PortalDatabase {
   siteSettings?: SiteSettings;
 }
 
+function hasConfiguredPassword(passwordHash?: string): boolean {
+  return Boolean(passwordHash && passwordHash.startsWith('scrypt$'));
+}
+
 function toPublicUser(user: StoredPortalUser): PortalUserPublic {
-  const { passwordHash: _ignored, ...rest } = user;
-  return rest;
+  const { passwordHash, ...rest } = user;
+  return {
+    ...rest,
+    passwordSet: hasConfiguredPassword(passwordHash),
+  };
 }
 
 function toSalesRepPublic(user: StoredPortalUser): SalesRepPublic {
@@ -220,11 +231,57 @@ function normalizeSiteSettings(raw?: Partial<SiteSettings>): SiteSettings {
 
 export class PortalStore {
   private readonly dbFilePath: string;
+  private readonly seedDefaultSalesTeam: boolean;
   private writeQueue: Promise<unknown>;
 
-  constructor(dbFilePath: string = path.resolve('.data', 'ryagri-db.json')) {
+  constructor(
+    dbFilePath: string = path.resolve('.data', 'ryagri-db.json'),
+    options: { seedDefaultSalesTeam?: boolean } = {}
+  ) {
     this.dbFilePath = path.resolve(dbFilePath);
+    this.seedDefaultSalesTeam = Boolean(options.seedDefaultSalesTeam);
     this.writeQueue = Promise.resolve();
+  }
+
+  private applyDefaultSalesTeamSeed(
+    users: StoredPortalUser[],
+    currentSeedVersion?: string
+  ): { users: StoredPortalUser[]; seededVersion?: string; changed: boolean } {
+    if (!this.seedDefaultSalesTeam || currentSeedVersion === SALES_TEAM_SEED_VERSION) {
+      return { users, seededVersion: currentSeedVersion, changed: false };
+    }
+
+    const nextUsers = [...users];
+    const now = new Date().toISOString();
+    for (const rep of DEFAULT_SALES_TEAM_SEED) {
+      const normalized = normalizeUsername(rep.username);
+      if (nextUsers.some((u) => normalizeUsername(u.username) === normalized)) {
+        continue;
+      }
+      nextUsers.push({
+        id: rep.id,
+        username: normalized,
+        displayName: rep.displayName,
+        role: 'staff',
+        branch: rep.branch,
+        active: true,
+        title: rep.title,
+        photoUrl: '',
+        whatsapp: rep.whatsapp,
+        whatsappLink: rep.whatsappLink,
+        showOnWebsite: true,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: 'sales-team-seed',
+        passwordHash: PENDING_PASSWORD_HASH,
+      });
+    }
+
+    return {
+      users: nextUsers,
+      seededVersion: SALES_TEAM_SEED_VERSION,
+      changed: true,
+    };
   }
 
   private async ensureInitialized(): Promise<PortalDatabase> {
@@ -232,6 +289,10 @@ export class PortalStore {
       const content = await fs.readFile(this.dbFilePath, 'utf8');
       const parsed = JSON.parse(content) as Partial<PortalDatabase>;
       const existingUsers = Array.isArray(parsed.users) ? parsed.users : [];
+      const seededUsersResult = this.applyDefaultSalesTeamSeed(
+        existingUsers,
+        parsed.salesTeamSeededVersion
+      );
       const existingInventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
       const existingBranches = Array.isArray(parsed.branches) ? parsed.branches : [];
       const existingInquiries = Array.isArray(parsed.inquiries) ? parsed.inquiries : [];
@@ -259,7 +320,8 @@ export class PortalStore {
 
         const migrated: PortalDatabase = {
           catalogVersion: CATALOG_VERSION,
-          users: existingUsers,
+          salesTeamSeededVersion: seededUsersResult.seededVersion,
+          users: seededUsersResult.users,
           inventory: [...preservedCustomItems, ...cloneSeed(INVENTORY_ITEMS)],
           branches: seedBranches,
           inquiries: existingInquiries,
@@ -271,9 +333,10 @@ export class PortalStore {
         return migrated;
       }
 
-      return {
+      const resolved: PortalDatabase = {
         catalogVersion: CATALOG_VERSION,
-        users: existingUsers,
+        salesTeamSeededVersion: seededUsersResult.seededVersion,
+        users: seededUsersResult.users,
         inventory: existingInventory.length > 0 ? existingInventory : cloneSeed(INVENTORY_ITEMS),
         branches: existingBranches.length > 0 ? existingBranches : cloneSeed(BOTSWANA_BRANCHES),
         inquiries: existingInquiries,
@@ -281,14 +344,20 @@ export class PortalStore {
         reviews: existingReviews,
         siteSettings,
       };
+      if (seededUsersResult.changed) {
+        await this.persist(resolved);
+      }
+      return resolved;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException)?.code;
       if (code !== 'ENOENT') {
         throw error;
       }
+      const seededUsersResult = this.applyDefaultSalesTeamSeed([], undefined);
       const initial: PortalDatabase = {
         catalogVersion: CATALOG_VERSION,
-        users: [],
+        salesTeamSeededVersion: seededUsersResult.seededVersion,
+        users: seededUsersResult.users,
         inventory: cloneSeed(INVENTORY_ITEMS),
         branches: cloneSeed(BOTSWANA_BRANCHES),
         inquiries: [],
@@ -322,7 +391,7 @@ export class PortalStore {
 
   async hasAnyUsers(): Promise<boolean> {
     const db = await this.ensureInitialized();
-    return db.users.length > 0;
+    return db.users.some((u) => hasConfiguredPassword(u.passwordHash));
   }
 
   async listUsersPublic(): Promise<PortalUserPublic[]> {
@@ -364,7 +433,7 @@ export class PortalStore {
     const displayName = input.displayName.trim() || 'Dealership Admin';
 
     return this.runSerialized(async (db) => {
-      if (db.users.length > 0) {
+      if (db.users.some((u) => isAdminRole(u.role))) {
         throw new Error('Admin account has already been configured.');
       }
       const now = new Date().toISOString();

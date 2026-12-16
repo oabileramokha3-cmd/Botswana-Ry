@@ -3,6 +3,7 @@ import {
   BOTSWANA_BRANCHES,
   INVENTORY_ITEMS,
 } from './data/inventory';
+import { DEFAULT_SALES_TEAM_PUBLIC } from './data/salesTeamSeed';
 import type {
   BranchLocation,
   CustomerReview,
@@ -43,7 +44,7 @@ function isPortalHash(): boolean {
 export default function App() {
   const [inventory, setInventory] = useState<MachineryItem[]>(INVENTORY_ITEMS);
   const [branches, setBranches] = useState<BranchLocation[]>(BOTSWANA_BRANCHES);
-  const [salesTeam, setSalesTeam] = useState<SalesRepPublic[]>([]);
+  const [salesTeam, setSalesTeam] = useState<SalesRepPublic[]>(DEFAULT_SALES_TEAM_PUBLIC);
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [portalOpen, setPortalOpen] = useState<boolean>(isPortalHash);

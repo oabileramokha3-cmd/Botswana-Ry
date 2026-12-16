@@ -20,7 +20,11 @@ export const RY_AGRI_CONTACT = {
 } as const;
 
 export function formatWhatsAppDigits(phone: string): string {
-  return phone.replace(/\D/g, '');
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 8) {
+    return `267${digits}`;
+  }
+  return digits;
 }
 
 export function buildWhatsAppUrl(

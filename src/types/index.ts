@@ -156,6 +156,7 @@ export interface PortalUserPublic {
   sessionStartedAt?: string;
   lastActiveAt?: string;
   loggedOutAt?: string;
+  passwordSet?: boolean;
   createdAt: string;
   updatedAt: string;
   createdBy: string;

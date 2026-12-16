@@ -29,6 +29,7 @@ export interface CreateServerOptions {
   sessionSecret?: string;
   envAdminUser?: string;
   envAdminPass?: string;
+  seedDefaultSalesTeam?: boolean;
 }
 
 export function getDefaultStoragePaths(): { dataDir: string; uploadDir: string } {
@@ -102,7 +103,8 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   const defaults = getDefaultStoragePaths();
   const dbFilePath = options.dbFilePath || path.join(defaults.dataDir, 'ryagri-db.json');
   const uploadDir = path.resolve(options.uploadDir || defaults.uploadDir);
-  const store = new PortalStore(dbFilePath);
+  const seedDefaultSalesTeam = options.seedDefaultSalesTeam ?? !options.dbFilePath;
+  const store = new PortalStore(dbFilePath, { seedDefaultSalesTeam });
 
   const envAdminUser = firstNonEmptyEnv(options.envAdminUser, [
     'PORTAL_ADMIN_USER',
@@ -349,6 +351,16 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
         loginLimiter.recordFailure(limiterKey);
         ipLoginLimiter.recordFailure(clientIp);
         res.status(401).json({ error: 'Invalid username or password.' });
+        return;
+      }
+
+      if (!stored.passwordHash || !stored.passwordHash.startsWith('scrypt$')) {
+        loginLimiter.recordFailure(limiterKey);
+        ipLoginLimiter.recordFailure(clientIp);
+        res.status(401).json({
+          error:
+            'Password not set yet for this account. Please ask your Admin to set your password in Sales Team & Staff.',
+        });
         return;
       }
 

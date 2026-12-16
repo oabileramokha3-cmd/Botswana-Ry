@@ -519,6 +519,18 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
           </div>
         </div>
 
+        {users.some((u) => u.passwordSet === false) && (
+          <div className="px-5 py-3 bg-amber-950/35 border-b border-amber-800/40 flex items-center justify-between gap-3 text-xs text-amber-200">
+            <span>
+              <strong>
+                {users.filter((u) => u.passwordSet === false).length} sales team account
+                {users.filter((u) => u.passwordSet === false).length === 1 ? '' : 's'}
+              </strong>{' '}
+              need a manual password set before signing in. Click <strong>Set Password</strong> next to each salesperson.
+            </span>
+          </div>
+        )}
+
         {users.length === 0 ? (
           <div className="p-8 text-center text-xs text-gray-400">
             No database-stored staff or sales team accounts yet. Create your first account on the left.
@@ -569,6 +581,11 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
                           <span className="px-2 py-0.5 rounded border bg-sky-950/70 border-sky-800/80 text-sky-300 text-[10px] font-bold flex items-center gap-1">
                             <Globe className="w-2.5 h-2.5" />
                             <span>On Website</span>
+                          </span>
+                        )}
+                        {u.passwordSet === false && (
+                          <span className="px-2 py-0.5 rounded border bg-amber-950/80 border-amber-700/80 text-amber-300 text-[10px] font-bold">
+                            Password Not Set
                           </span>
                         )}
                       </div>
@@ -644,10 +661,14 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
                         setResetPasswordValue('');
                         setShowResetPassword(false);
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#181d29] hover:bg-[#222838] border border-[#2d3345] text-gray-200 font-semibold flex items-center gap-1 cursor-pointer"
+                      className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer ${
+                        u.passwordSet === false
+                          ? 'bg-amber-950/70 hover:bg-amber-900/70 border-amber-700 text-amber-200'
+                          : 'bg-[#181d29] hover:bg-[#222838] border-[#2d3345] text-gray-200'
+                      }`}
                     >
-                      <KeyRound className="w-3.5 h-3.5 text-red-400" />
-                      <span>Password</span>
+                      <KeyRound className={`w-3.5 h-3.5 ${u.passwordSet === false ? 'text-amber-300' : 'text-red-400'}`} />
+                      <span>{u.passwordSet === false ? 'Set Password' : 'Password'}</span>
                     </button>
 
                     {!isSelf && (

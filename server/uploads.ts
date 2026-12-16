@@ -247,7 +247,8 @@ export function sanitizeWhatsAppUrl(rawLink?: string, rawPhone?: string): string
       // Fall back to phone digits if link wasn't a valid URL
     }
   }
-  const digits = (rawPhone || '').replace(/\D/g, '');
+  const rawDigits = (rawPhone || '').replace(/\D/g, '');
+  const digits = rawDigits.length === 8 ? `267${rawDigits}` : rawDigits;
   if (digits.length >= 7) {
     return `https://wa.me/${digits}`;
   }

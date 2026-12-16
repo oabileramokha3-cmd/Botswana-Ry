@@ -25,6 +25,7 @@ test('RY_AGRI_CONTACT stores verified Facebook contact details', () => {
 test('formatWhatsAppDigits strips spaces, plus signs, and punctuation', () => {
   assert.equal(formatWhatsAppDigits('+267 74 448 655'), '26774448655');
   assert.equal(formatWhatsAppDigits('+267-396-0357'), '2673960357');
+  assert.equal(formatWhatsAppDigits('77 587 774'), '26777587774');
 });
 
 test('buildWhatsAppUrl constructs valid wa.me links with encoded text', () => {

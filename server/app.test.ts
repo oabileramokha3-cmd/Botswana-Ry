@@ -622,5 +622,95 @@ test('API enforces individual vs general inquiry routing, taken locks across sta
   });
 });
 
+test('Seeded sales team appears on public catalog and blocks sign-in until Admin sets password manually', async () => {
+  await withTempDir(async (dir) => {
+    const app = express();
+    app.use(
+      '/api',
+      createPortalRouter({
+        dbFilePath: path.join(dir, 'db.json'),
+        uploadDir: path.join(dir, 'uploads'),
+        envAdminUser: 'admin.master',
+        envAdminPass: 'StrongMasterPass!2026',
+        seedDefaultSalesTeam: true,
+      })
+    );
+
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      // 1. Public catalog immediately shows all 7 reps
+      const catRes = await fetch(`${baseUrl}/api/catalog`);
+      assert.equal(catRes.status, 200);
+      const catJson = (await catRes.json()) as {
+        salesTeam: { id: string; displayName: string; whatsappUrl: string }[];
+      };
+      assert.equal(catJson.salesTeam.length, 7);
+      assert.ok(catJson.salesTeam.some((r) => r.displayName === 'Sethunya Ry Agri' && r.whatsappUrl === 'https://wa.me/26777587774'));
+      assert.ok(catJson.salesTeam.some((r) => r.displayName === 'Tshephang Ry Agri' && r.whatsappUrl === 'https://wa.me/26775777191'));
+
+      // 2. Login blocked until Admin sets password manually
+      const pendingLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'sethunyaryagri', password: 'AnyPassword123!' }),
+      });
+      assert.equal(pendingLoginRes.status, 401);
+      const pendingErr = (await pendingLoginRes.json()) as { error: string };
+      assert.match(pendingErr.error, /Password not set yet/i);
+
+      // 3. Admin signs in, lists staff (passwordSet: false), sets password manually for ontyryagri
+      const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin.master', password: 'StrongMasterPass!2026' }),
+      });
+      assert.equal(adminLoginRes.status, 200);
+      const { token: adminToken } = (await adminLoginRes.json()) as { token: string };
+
+      const staffRes = await fetch(`${baseUrl}/api/portal/staff`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(staffRes.status, 200);
+      const staffJson = (await staffRes.json()) as {
+        users: { id: string; username: string; passwordSet?: boolean }[];
+      };
+      const onty = staffJson.users.find((u) => u.username === 'ontyryagri');
+      assert.ok(onty);
+      assert.equal(onty.passwordSet, false);
+
+      const setPassRes = await fetch(`${baseUrl}/api/portal/staff/${onty.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ newPassword: 'OntyManualPass!2026' }),
+      });
+      assert.equal(setPassRes.status, 200);
+      const setPassJson = (await setPassRes.json()) as { user: { passwordSet?: boolean } };
+      assert.equal(setPassJson.user.passwordSet, true);
+
+      // 4. ontyryagri can now sign in with the manually configured password
+      const ontyLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'ontyryagri', password: 'OntyManualPass!2026' }),
+      });
+      assert.equal(ontyLoginRes.status, 200);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
+    }
+  });
+});
+
+
 
 

@@ -284,6 +284,7 @@ test('Upload validators enforce image/PDF magic bytes and safe URLs', async () =
     assert.equal(sanitizeImageUrl('/uploads/../secret.json'), null);
 
     assert.equal(sanitizeWhatsAppUrl('', '+267 74 448 655'), 'https://wa.me/26774448655');
+    assert.equal(sanitizeWhatsAppUrl('', '72 945 695'), 'https://wa.me/26772945695');
     assert.equal(sanitizeWhatsAppUrl('javascript:alert(1)', '+267 74 448 655'), 'https://wa.me/26774448655');
     assert.equal(sanitizeWhatsAppUrl('https://wa.me/26771000000', ''), 'https://wa.me/26771000000');
   });
@@ -428,4 +429,78 @@ test('PortalStore enforces individual quote routing, taken locks, activity lifec
     assert.ok((resetSite.faqs?.length ?? 0) >= 4);
   });
 });
+
+test('PortalStore seeds the 7 Botswana sales team reps without default passwords and supports manual Admin password setup', async () => {
+  await withTempDir(async (dir) => {
+    const dbPath = path.join(dir, 'db.json');
+    const store = new PortalStore(dbPath, { seedDefaultSalesTeam: true });
+
+    const publicTeam = await store.listPublicSalesTeam();
+    assert.equal(publicTeam.length, 7);
+    assert.deepEqual(
+      publicTeam.map((r) => r.displayName),
+      [
+        'Sethunya Ry Agri',
+        'Onty Ry Agri',
+        'Bantsi Ry Agri',
+        'Modiri Ry Agri',
+        'Tjido Ry Agri',
+        'Keba Ry Agri',
+        'Tshephang Ry Agri',
+      ]
+    );
+    assert.equal(publicTeam[0].whatsappUrl, 'https://wa.me/26777587774');
+    assert.equal(publicTeam[2].whatsappUrl, 'https://wa.me/26772945695');
+    assert.equal(publicTeam[4].whatsappUrl, 'https://wa.me/26777456191');
+    assert.equal(publicTeam[6].whatsappUrl, 'https://wa.me/26775777191');
+
+    const staffList = await store.listUsersPublic();
+    assert.deepEqual(
+      staffList.map((u) => u.username),
+      [
+        'sethunyaryagri',
+        'ontyryagri',
+        'bantsiryagri',
+        'modiriryagri',
+        'tjidoryagri',
+        'kebaryagri',
+        'tshepangryagri',
+      ]
+    );
+    assert.ok(staffList.every((u) => u.passwordSet === false));
+    assert.equal(await store.hasAnyUsers(), false);
+
+    // Pre-seeded accounts cannot verify any password until Admin manually sets one
+    const rawSethunya = await store.findUserByUsername('sethunyaryagri');
+    assert.ok(rawSethunya);
+    assert.equal(await verifyPassword('sethunyaryagri', rawSethunya.passwordHash), false);
+    assert.equal(await verifyPassword('Password123!', rawSethunya.passwordHash), false);
+
+    // CLI initial admin registration still works alongside seeded sales team
+    const admin = await store.registerInitialAdmin({
+      username: 'ryagri.admin',
+      displayName: 'Dealership Admin',
+      password: 'AdminPassword2026!',
+    });
+    assert.equal(await store.hasAnyUsers(), true);
+
+    // Admin manually sets password for Sethunya
+    const updatedSethunya = await store.updateUser(
+      rawSethunya.id,
+      { newPassword: 'SethunyaPass!2026' },
+      admin.id
+    );
+    assert.equal(updatedSethunya.passwordSet, true);
+    const verifiedRecord = await store.findUserById(rawSethunya.id);
+    assert.ok(verifiedRecord);
+    assert.equal(await verifyPassword('SethunyaPass!2026', verifiedRecord.passwordHash), true);
+
+    // Deleting a seeded rep persists across fresh store reload (not re-seeded)
+    await store.deleteUser(staffList[6].id, admin.id);
+    const reloadedStore = new PortalStore(dbPath, { seedDefaultSalesTeam: true });
+    const reloadedTeam = await reloadedStore.listPublicSalesTeam();
+    assert.equal(reloadedTeam.length, 6);
+  });
+});
+
 
