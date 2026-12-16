@@ -1,14 +1,19 @@
 import type {
   BranchLocation,
   CustomerInquiryRecord,
+  CustomerReview,
   InquiryFormData,
   InquiryStatus,
   MachineryItem,
   PortalRole,
   PortalUserPublic,
+  ReviewSubmissionPayload,
+  SalesRepPublic,
+  SentQuoteRecord,
   ServiceRequestPayload,
   ServiceRequestRecord,
   ServiceRequestStatus,
+  SiteSettings,
 } from '../types';
 
 export interface PortalSession {
@@ -43,6 +48,9 @@ function authHeaders(token: string): Record<string, string> {
 export async function fetchCatalog(): Promise<{
   inventory: MachineryItem[];
   branches: BranchLocation[];
+  salesTeam: SalesRepPublic[];
+  siteSettings: SiteSettings;
+  reviews: CustomerReview[];
 }> {
   const res = await fetch('/api/catalog');
   return parseJsonResponse(res);
@@ -50,7 +58,7 @@ export async function fetchCatalog(): Promise<{
 
 export async function submitInquiry(
   payload: InquiryFormData
-): Promise<{ ok: boolean; referenceId: string; createdAt: string }> {
+): Promise<{ ok: boolean; referenceId: string; createdAt: string; assignedTo?: string }> {
   const res = await fetch('/api/inquiries', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -70,11 +78,31 @@ export async function submitServiceRequest(
   return parseJsonResponse(res);
 }
 
+export async function submitCustomerReview(
+  payload: ReviewSubmissionPayload
+): Promise<{ ok: boolean; review: CustomerReview }> {
+  const res = await fetch('/api/reviews', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(res);
+}
+
+export async function deleteCustomerReview(token: string, id: string): Promise<{ ok: boolean }> {
+  const res = await fetch(`/api/portal/reviews/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonResponse(res);
+}
+
 // --- Portal Auth APIs (Registered Users Only) ---
 export async function fetchAuthStatus(): Promise<{
   loginOnly: boolean;
   portalConfigured: boolean;
   authMode?: 'environment' | 'database' | 'unconfigured';
+  smtpConfigured?: boolean;
 }> {
   const res = await fetch('/api/auth/status');
   return parseJsonResponse(res);
@@ -104,10 +132,11 @@ export async function changeOwnPassword(
   return parseJsonResponse(res);
 }
 
-// --- Customer Requests CRM ---
+// --- Customer Requests CRM & Quote Sending ---
 export async function fetchPortalRequests(token: string): Promise<{
   inquiries: CustomerInquiryRecord[];
   serviceRequests: ServiceRequestRecord[];
+  smtpConfigured?: boolean;
 }> {
   const res = await fetch('/api/portal/requests', {
     headers: { Authorization: `Bearer ${token}` },
@@ -118,12 +147,38 @@ export async function fetchPortalRequests(token: string): Promise<{
 export async function updateInquiryRecord(
   token: string,
   id: string,
-  patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string }
+  patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string; email?: string }
 ): Promise<{ inquiry: CustomerInquiryRecord }> {
   const res = await fetch(`/api/portal/inquiries/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(token),
     body: JSON.stringify(patch),
+  });
+  return parseJsonResponse(res);
+}
+
+export async function sendCustomerQuote(
+  token: string,
+  inquiryId: string,
+  payload: {
+    fileName: string;
+    fileData: string;
+    deliveryMethod: 'email' | 'whatsapp';
+    recipientEmail?: string;
+    subject?: string;
+    message?: string;
+  }
+): Promise<{
+  ok: boolean;
+  emailSent: boolean;
+  deliveryNote: string;
+  quoteRecord: SentQuoteRecord;
+  inquiry: CustomerInquiryRecord;
+}> {
+  const res = await fetch(`/api/portal/inquiries/${encodeURIComponent(inquiryId)}/send-quote`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
   });
   return parseJsonResponse(res);
 }
@@ -141,7 +196,7 @@ export async function updateServiceRequestRecord(
   return parseJsonResponse(res);
 }
 
-// --- Machinery & Picture Management ---
+// --- Machinery, Pictures & Website Settings ---
 export async function uploadMachineryImage(
   token: string,
   imageData: string
@@ -150,6 +205,18 @@ export async function uploadMachineryImage(
     method: 'POST',
     headers: authHeaders(token),
     body: JSON.stringify({ imageData }),
+  });
+  return parseJsonResponse(res);
+}
+
+export async function updateSiteSettings(
+  token: string,
+  patch: Partial<SiteSettings>
+): Promise<{ siteSettings: SiteSettings }> {
+  const res = await fetch('/api/portal/site-settings', {
+    method: 'PUT',
+    headers: authHeaders(token),
+    body: JSON.stringify(patch),
   });
   return parseJsonResponse(res);
 }
@@ -201,7 +268,7 @@ export async function updateBranchItem(
   return parseJsonResponse(res);
 }
 
-// --- Staff Management (Admin) ---
+// --- Staff & Sales Team Management (Admin) ---
 export async function fetchStaffAccounts(
   token: string
 ): Promise<{ users: PortalUserPublic[] }> {
@@ -219,6 +286,11 @@ export async function createStaffAccount(
     password: string;
     role: PortalRole;
     branch: string;
+    title?: string;
+    photoUrl?: string;
+    whatsapp?: string;
+    whatsappLink?: string;
+    showOnWebsite?: boolean;
   }
 ): Promise<{ user: PortalUserPublic }> {
   const res = await fetch('/api/portal/staff', {
@@ -238,6 +310,11 @@ export async function updateStaffAccount(
     branch?: string;
     active?: boolean;
     newPassword?: string;
+    title?: string;
+    photoUrl?: string;
+    whatsapp?: string;
+    whatsappLink?: string;
+    showOnWebsite?: boolean;
   }
 ): Promise<{ user: PortalUserPublic }> {
   const res = await fetch(`/api/portal/staff/${encodeURIComponent(id)}`, {

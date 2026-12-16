@@ -12,11 +12,11 @@ export type MachineryCategory =
 export type MachineryCondition = 'All' | 'Brand New' | 'Certified Pre-Owned';
 
 export type BotswanaLocation = 
+  | 'Mmamashia Main Warehouse'
   | 'Mmamashia HQ'
-  | 'Gaborone HQ'
-  | 'Francistown Depot'
-  | 'Pandamatenga Agricultural Hub'
-  | 'Ghanzi Branch'
+  | 'Kang, Botswana'
+  | 'Francistown, Botswana'
+  | 'Palapye, Botswana'
   | 'Nationwide Delivery';
 
 export interface MachineryVariantSpec {
@@ -38,7 +38,15 @@ export interface MachineryItem {
   hpRequired?: string; // e.g. "40 - 60 HP" for implements
   workingWidth?: string; // e.g. "1,800 mm"
   capacity?: string; // e.g. "600 Litres", "5,000 kg"
-  stockStatus: 'In Stock - Mmamashia' | 'In Stock - Gaborone' | 'In Stock - Pandamatenga' | 'In Stock - Francistown' | 'Arriving Soon' | 'Built to Order';
+  stockStatus:
+    | 'In Stock - Mmamashia'
+    | 'In Stock - Kang'
+    | 'In Stock - Francistown'
+    | 'In Stock - Palapye'
+    | 'In Stock - Gaborone'
+    | 'In Stock - Pandamatenga'
+    | 'Arriving Soon'
+    | 'Built to Order';
   location: string;
   images: string[];
   featured: boolean;
@@ -92,6 +100,8 @@ export interface InquiryFormData {
   farmingType: 'Commercial Arable' | 'Horticulture' | 'Cattle Ranching' | 'Smallholder / Communal' | 'Contractor';
   machineryId?: string;
   machineryName?: string;
+  preferredSalesId?: string;
+  preferredSalesName?: string;
   inquiryType:
     | 'Instant Price Quote'
     | 'Pro-Forma Invoice (Bank / CEDA / NDB)'
@@ -100,6 +110,20 @@ export interface InquiryFormData {
     | 'Spare Parts & Attachments'
     | 'Trade-in Consultation';
   notes: string;
+}
+
+export interface SentQuoteRecord {
+  id: string;
+  fileName: string;
+  fileUrl: string;
+  sentVia: 'email' | 'whatsapp';
+  recipientEmail?: string;
+  subject?: string;
+  message?: string;
+  emailSent: boolean;
+  deliveryNote?: string;
+  sentBy: string;
+  sentAt: string;
 }
 
 export interface BranchLocation {
@@ -123,9 +147,30 @@ export interface PortalUserPublic {
   role: PortalRole;
   branch: string;
   active: boolean;
+  title?: string;
+  photoUrl?: string;
+  whatsapp?: string;
+  whatsappLink?: string;
+  showOnWebsite?: boolean;
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+}
+
+export interface SalesRepPublic {
+  id: string;
+  displayName: string;
+  title: string;
+  branch: string;
+  photoUrl: string;
+  whatsapp: string;
+  whatsappUrl: string;
+}
+
+export interface SiteSettings {
+  heroBackgroundUrl: string;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export type InquiryStatus = 'New' | 'Contacted' | 'Quoted' | 'Won' | 'Archived';
@@ -136,6 +181,7 @@ export interface CustomerInquiryRecord extends InquiryFormData {
   status: InquiryStatus;
   assignedTo: string;
   internalNotes: string;
+  sentQuotes?: SentQuoteRecord[];
   createdAt: string;
   updatedAt: string;
 }
@@ -159,5 +205,18 @@ export interface ServiceRequestRecord extends ServiceRequestPayload {
   internalNotes: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ReviewSubmissionPayload {
+  author: string;
+  location: string;
+  equipmentPurchased?: string;
+  rating: number;
+  text: string;
+}
+
+export interface CustomerReview extends ReviewSubmissionPayload {
+  id: string;
+  createdAt: string;
 }
 

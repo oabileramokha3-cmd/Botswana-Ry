@@ -5,14 +5,19 @@ import { BOTSWANA_BRANCHES, INVENTORY_ITEMS } from '../src/data/inventory.ts';
 import type {
   BranchLocation,
   CustomerInquiryRecord,
+  CustomerReview,
   InquiryFormData,
   InquiryStatus,
   MachineryItem,
   PortalRole,
   PortalUserPublic,
+  ReviewSubmissionPayload,
+  SalesRepPublic,
+  SentQuoteRecord,
   ServiceRequestPayload,
   ServiceRequestRecord,
   ServiceRequestStatus,
+  SiteSettings,
 } from '../src/types/index.ts';
 import {
   hashPassword,
@@ -22,13 +27,14 @@ import {
   validateUsername,
   verifyPassword,
 } from './auth.ts';
-import { sanitizeImageUrl } from './uploads.ts';
+import { sanitizeImageUrl, sanitizeWhatsAppUrl } from './uploads.ts';
 
 export interface StoredPortalUser extends PortalUserPublic {
   passwordHash: string;
 }
 
-const CATALOG_VERSION = 'ryagri-2026-v1';
+const CATALOG_VERSION = 'ryagri-2026-v2';
+export const DEFAULT_HERO_BACKGROUND_URL = '/assets/catalog/field-tractor-trailer.jpg';
 
 interface PortalDatabase {
   catalogVersion?: string;
@@ -37,11 +43,28 @@ interface PortalDatabase {
   branches: BranchLocation[];
   inquiries: CustomerInquiryRecord[];
   serviceRequests: ServiceRequestRecord[];
+  reviews?: CustomerReview[];
+  siteSettings?: SiteSettings;
 }
 
 function toPublicUser(user: StoredPortalUser): PortalUserPublic {
   const { passwordHash: _ignored, ...rest } = user;
   return rest;
+}
+
+function toSalesRepPublic(user: StoredPortalUser): SalesRepPublic {
+  const whatsapp = (user.whatsapp || '').trim();
+  const whatsappUrl = sanitizeWhatsAppUrl(user.whatsappLink, whatsapp);
+  const cleanPhoto = user.photoUrl ? sanitizeImageUrl(user.photoUrl) || '' : '';
+  return {
+    id: user.id,
+    displayName: user.displayName,
+    title: (user.title || '').trim() || 'Machinery Sales Consultant',
+    branch: user.branch || 'Mmamashia Main Warehouse',
+    photoUrl: cleanPhoto,
+    whatsapp,
+    whatsappUrl,
+  };
 }
 
 function cloneSeed<T>(value: T): T {
@@ -54,6 +77,15 @@ function isCustomUserListing(item: MachineryItem): boolean {
     return false;
   }
   return imgs.some((u) => typeof u === 'string' && u.startsWith('/uploads/'));
+}
+
+function normalizeSiteSettings(raw?: Partial<SiteSettings>): SiteSettings {
+  const hero = sanitizeImageUrl(String(raw?.heroBackgroundUrl || '')) || DEFAULT_HERO_BACKGROUND_URL;
+  return {
+    heroBackgroundUrl: hero,
+    updatedAt: raw?.updatedAt,
+    updatedBy: raw?.updatedBy,
+  };
 }
 
 export class PortalStore {
@@ -76,6 +108,8 @@ export class PortalStore {
       const existingServiceRequests = Array.isArray(parsed.serviceRequests)
         ? parsed.serviceRequests
         : [];
+      const existingReviews = Array.isArray(parsed.reviews) ? parsed.reviews : [];
+      const siteSettings = normalizeSiteSettings(parsed.siteSettings);
 
       const hasLegacyUnsplash = existingInventory.some((item) =>
         Array.isArray(item.images) &&
@@ -84,19 +118,24 @@ export class PortalStore {
 
       if (parsed.catalogVersion !== CATALOG_VERSION || hasLegacyUnsplash) {
         const preservedCustomItems = existingInventory.filter(isCustomUserListing);
-        const migratedBranches =
-          existingBranches.length > 0 &&
-          existingBranches.some((b) => b.mobile === '+267 7444 8655' || b.whatsapp === '+267 7444 8655')
-            ? existingBranches
-            : cloneSeed(BOTSWANA_BRANCHES);
+        const seedBranches = cloneSeed(BOTSWANA_BRANCHES);
+        const existingMmamashia = existingBranches.find((b) =>
+          b.name.toLowerCase().includes('mmamashia')
+        );
+        if (existingMmamashia && seedBranches[0]) {
+          if (existingMmamashia.phone) seedBranches[0].phone = existingMmamashia.phone;
+          if (existingMmamashia.whatsapp) seedBranches[0].whatsapp = existingMmamashia.whatsapp;
+        }
 
         const migrated: PortalDatabase = {
           catalogVersion: CATALOG_VERSION,
           users: existingUsers,
           inventory: [...preservedCustomItems, ...cloneSeed(INVENTORY_ITEMS)],
-          branches: migratedBranches,
+          branches: seedBranches,
           inquiries: existingInquiries,
           serviceRequests: existingServiceRequests,
+          reviews: existingReviews,
+          siteSettings,
         };
         await this.persist(migrated);
         return migrated;
@@ -109,6 +148,8 @@ export class PortalStore {
         branches: existingBranches.length > 0 ? existingBranches : cloneSeed(BOTSWANA_BRANCHES),
         inquiries: existingInquiries,
         serviceRequests: existingServiceRequests,
+        reviews: existingReviews,
+        siteSettings,
       };
     } catch (error) {
       const code = (error as NodeJS.ErrnoException)?.code;
@@ -122,6 +163,10 @@ export class PortalStore {
         branches: cloneSeed(BOTSWANA_BRANCHES),
         inquiries: [],
         serviceRequests: [],
+        reviews: [],
+        siteSettings: {
+          heroBackgroundUrl: DEFAULT_HERO_BACKGROUND_URL,
+        },
       };
       await this.persist(initial);
       return initial;
@@ -153,6 +198,13 @@ export class PortalStore {
   async listUsersPublic(): Promise<PortalUserPublic[]> {
     const db = await this.ensureInitialized();
     return db.users.map(toPublicUser);
+  }
+
+  async listPublicSalesTeam(): Promise<SalesRepPublic[]> {
+    const db = await this.ensureInitialized();
+    return db.users
+      .filter((u) => u.active && Boolean(u.showOnWebsite))
+      .map(toSalesRepPublic);
   }
 
   async findUserById(id: string): Promise<StoredPortalUser | null> {
@@ -191,8 +243,9 @@ export class PortalStore {
         username: normalizeUsername(input.username),
         displayName,
         role: 'admin',
-        branch: 'Mmamashia HQ',
+        branch: 'Mmamashia Main Warehouse',
         active: true,
+        showOnWebsite: false,
         createdAt: now,
         updatedAt: now,
         createdBy: 'cli-provisioning',
@@ -219,6 +272,11 @@ export class PortalStore {
       password: string;
       role: PortalRole;
       branch: string;
+      title?: string;
+      photoUrl?: string;
+      whatsapp?: string;
+      whatsappLink?: string;
+      showOnWebsite?: boolean;
     },
     createdByUsername: string
   ): Promise<PortalUserPublic> {
@@ -235,8 +293,14 @@ export class PortalStore {
       throw new Error('Staff full name must be between 2 and 60 characters.');
     }
     const role: PortalRole = isAdminRole(input.role) ? 'admin' : 'staff';
-    const branch = input.branch.trim() || 'Mmamashia HQ';
+    const branch = input.branch.trim() || 'Mmamashia Main Warehouse';
     const normalized = normalizeUsername(input.username);
+
+    const photoUrl = input.photoUrl ? sanitizeImageUrl(input.photoUrl) || '' : '';
+    const whatsapp = (input.whatsapp || '').trim().slice(0, 40);
+    const whatsappLink = sanitizeWhatsAppUrl(input.whatsappLink, whatsapp);
+    const title = (input.title || '').trim().slice(0, 80);
+    const showOnWebsite = Boolean(input.showOnWebsite);
 
     return this.runSerialized(async (db) => {
       if (db.users.some((u) => normalizeUsername(u.username) === normalized)) {
@@ -250,6 +314,11 @@ export class PortalStore {
         role,
         branch,
         active: true,
+        title: title || (role === 'staff' ? 'Machinery Sales Consultant' : 'Dealership Admin'),
+        photoUrl,
+        whatsapp,
+        whatsappLink,
+        showOnWebsite,
         createdAt: now,
         updatedAt: now,
         createdBy: createdByUsername,
@@ -269,6 +338,11 @@ export class PortalStore {
       branch?: string;
       active?: boolean;
       newPassword?: string;
+      title?: string;
+      photoUrl?: string;
+      whatsapp?: string;
+      whatsappLink?: string;
+      showOnWebsite?: boolean;
     },
     actingUserId: string
   ): Promise<PortalUserPublic> {
@@ -309,6 +383,24 @@ export class PortalStore {
       }
       if (patch.branch !== undefined) {
         target.branch = patch.branch.trim() || target.branch;
+      }
+      if (patch.title !== undefined) {
+        target.title = patch.title.trim().slice(0, 80);
+      }
+      if (patch.photoUrl !== undefined) {
+        target.photoUrl = patch.photoUrl ? sanitizeImageUrl(patch.photoUrl) || '' : '';
+      }
+      if (patch.whatsapp !== undefined) {
+        target.whatsapp = patch.whatsapp.trim().slice(0, 40);
+      }
+      if (patch.whatsappLink !== undefined || patch.whatsapp !== undefined) {
+        target.whatsappLink = sanitizeWhatsAppUrl(
+          patch.whatsappLink !== undefined ? patch.whatsappLink : target.whatsappLink,
+          target.whatsapp
+        );
+      }
+      if (typeof patch.showOnWebsite === 'boolean') {
+        target.showOnWebsite = patch.showOnWebsite;
       }
       if (typeof patch.active === 'boolean') {
         target.active = patch.active;
@@ -364,6 +456,33 @@ export class PortalStore {
       user.passwordHash = await hashPassword(newPassword);
       user.updatedAt = new Date().toISOString();
       await this.persist(db);
+    });
+  }
+
+  // Site Settings (Hero Background Picture)
+  async getSiteSettings(): Promise<SiteSettings> {
+    const db = await this.ensureInitialized();
+    return normalizeSiteSettings(db.siteSettings);
+  }
+
+  async updateSiteSettings(
+    patch: Partial<SiteSettings>,
+    updatedBy: string
+  ): Promise<SiteSettings> {
+    const heroUrl = sanitizeImageUrl(String(patch.heroBackgroundUrl || ''));
+    if (!heroUrl) {
+      throw new Error('Please upload or provide a valid heading background image.');
+    }
+
+    return this.runSerialized(async (db) => {
+      const nextSettings: SiteSettings = {
+        heroBackgroundUrl: heroUrl,
+        updatedAt: new Date().toISOString(),
+        updatedBy,
+      };
+      db.siteSettings = nextSettings;
+      await this.persist(db);
+      return nextSettings;
     });
   }
 
@@ -548,14 +667,14 @@ export class PortalStore {
       }
       const existing = db.branches[index];
       const updated: BranchLocation = {
-        name: patch.name?.trim() || existing.name,
-        address: patch.address?.trim() || existing.address,
-        phone: patch.phone?.trim() || existing.phone,
-        mobile: patch.mobile?.trim() || existing.mobile,
-        whatsapp: patch.whatsapp?.trim() || existing.whatsapp,
-        email: patch.email?.trim() || existing.email,
-        hours: patch.hours?.trim() || existing.hours,
-        facilities: patch.facilities?.trim() || existing.facilities,
+        name: patch.name !== undefined ? patch.name.trim() || existing.name : existing.name,
+        address: patch.address !== undefined ? patch.address.trim() : existing.address,
+        phone: patch.phone !== undefined ? patch.phone.trim() : existing.phone,
+        mobile: patch.mobile !== undefined ? patch.mobile.trim() : existing.mobile,
+        whatsapp: patch.whatsapp !== undefined ? patch.whatsapp.trim() : existing.whatsapp,
+        email: patch.email !== undefined ? patch.email.trim() : existing.email,
+        hours: patch.hours !== undefined ? patch.hours.trim() : existing.hours,
+        facilities: patch.facilities !== undefined ? patch.facilities.trim() : existing.facilities,
         isHQ: typeof patch.isHQ === 'boolean' ? patch.isHQ : existing.isHQ,
       };
       db.branches[index] = updated;
@@ -570,6 +689,11 @@ export class PortalStore {
     return [...db.inquiries].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  async findInquiryById(id: string): Promise<CustomerInquiryRecord | null> {
+    const db = await this.ensureInitialized();
+    return db.inquiries.find((item) => item.id === id) ?? null;
+  }
+
   async createInquiry(input: InquiryFormData): Promise<CustomerInquiryRecord> {
     const fullName = (input.fullName || '').trim();
     const phone = (input.phone || '').trim();
@@ -582,6 +706,10 @@ export class PortalStore {
       const matched = input.machineryId
         ? db.inventory.find((item) => item.id === input.machineryId)
         : undefined;
+      const preferredRep = input.preferredSalesId
+        ? db.users.find((u) => u.active && u.id === input.preferredSalesId)
+        : undefined;
+
       const now = new Date().toISOString();
       const refNum = crypto.randomInt(1000, 9999);
       const record: CustomerInquiryRecord = {
@@ -594,11 +722,14 @@ export class PortalStore {
         farmingType: input.farmingType || 'Commercial Arable',
         machineryId: matched?.id || input.machineryId || '',
         machineryName: matched?.name || (input.machineryName || '').trim().slice(0, 140),
+        preferredSalesId: preferredRep?.id || '',
+        preferredSalesName: preferredRep?.displayName || (input.preferredSalesName || '').trim().slice(0, 80),
         inquiryType: input.inquiryType || 'Instant Price Quote',
         notes: (input.notes || '').trim().slice(0, 2000),
         status: 'New',
-        assignedTo: '',
+        assignedTo: preferredRep?.displayName || '',
         internalNotes: '',
+        sentQuotes: [],
         createdAt: now,
         updatedAt: now,
       };
@@ -610,7 +741,7 @@ export class PortalStore {
 
   async updateInquiry(
     id: string,
-    patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string }
+    patch: { status?: InquiryStatus; assignedTo?: string; internalNotes?: string; email?: string }
   ): Promise<CustomerInquiryRecord> {
     const validStatuses = new Set<InquiryStatus>(['New', 'Contacted', 'Quoted', 'Won', 'Archived']);
     return this.runSerialized(async (db) => {
@@ -626,6 +757,34 @@ export class PortalStore {
       }
       if (patch.internalNotes !== undefined) {
         record.internalNotes = patch.internalNotes.trim().slice(0, 2000);
+      }
+      if (patch.email !== undefined) {
+        record.email = patch.email.trim().slice(0, 120);
+      }
+      record.updatedAt = new Date().toISOString();
+      await this.persist(db);
+      return record;
+    });
+  }
+
+  async addSentQuoteToInquiry(
+    id: string,
+    quote: SentQuoteRecord
+  ): Promise<CustomerInquiryRecord> {
+    return this.runSerialized(async (db) => {
+      const record = db.inquiries.find((item) => item.id === id);
+      if (!record) {
+        throw new Error('Customer inquiry not found.');
+      }
+      if (!Array.isArray(record.sentQuotes)) {
+        record.sentQuotes = [];
+      }
+      record.sentQuotes.unshift(quote);
+      if (record.status === 'New' || record.status === 'Contacted') {
+        record.status = 'Quoted';
+      }
+      if (quote.recipientEmail && !record.email) {
+        record.email = quote.recipientEmail;
       }
       record.updatedAt = new Date().toISOString();
       await this.persist(db);
@@ -692,6 +851,63 @@ export class PortalStore {
       record.updatedAt = new Date().toISOString();
       await this.persist(db);
       return record;
+    });
+  }
+
+  async listReviews(): Promise<CustomerReview[]> {
+    const db = await this.ensureInitialized();
+    const list = Array.isArray(db.reviews) ? db.reviews : [];
+    return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createReview(input: ReviewSubmissionPayload): Promise<CustomerReview> {
+    const author = (input.author || '').trim();
+    const location = (input.location || '').trim();
+    const text = (input.text || '').trim();
+    const equipmentPurchased = (input.equipmentPurchased || '').trim().slice(0, 140);
+    const parsedRating = Number(input.rating);
+    const rating = Number.isFinite(parsedRating)
+      ? Math.min(5, Math.max(1, Math.round(parsedRating)))
+      : 5;
+
+    if (author.length < 2) {
+      throw new Error('Please enter your name or farm name.');
+    }
+    if (location.length < 2) {
+      throw new Error('Please enter your village, town, or district.');
+    }
+    if (text.length < 5) {
+      throw new Error('Please write a short review (at least 5 characters).');
+    }
+
+    return this.runSerialized(async (db) => {
+      if (!Array.isArray(db.reviews)) {
+        db.reviews = [];
+      }
+      const review: CustomerReview = {
+        id: crypto.randomUUID(),
+        author: author.slice(0, 100),
+        location: location.slice(0, 120),
+        equipmentPurchased: equipmentPurchased || undefined,
+        rating,
+        text: text.slice(0, 1200),
+        createdAt: new Date().toISOString(),
+      };
+      db.reviews.unshift(review);
+      await this.persist(db);
+      return review;
+    });
+  }
+
+  async deleteReview(id: string): Promise<void> {
+    return this.runSerialized(async (db) => {
+      if (!Array.isArray(db.reviews)) return;
+      const before = db.reviews.length;
+      db.reviews = db.reviews.filter((r) => r.id !== id);
+      if (db.reviews.length === before) {
+        throw new Error('Customer review not found.');
+      }
+      await this.persist(db);
     });
   }
 }

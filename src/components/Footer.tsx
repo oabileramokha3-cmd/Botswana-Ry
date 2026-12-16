@@ -154,16 +154,16 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Farmer Resources */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white">
-              Farmer Services &amp; Financing
+              Sales &amp; Customer Support
             </h4>
             <ul className="space-y-2 text-gray-400">
               <li>
-                <button type="button" onClick={() => onNavigate('finance')} className="hover:text-red-400 transition-colors cursor-pointer">
-                  Machinery Repayment Estimator
+                <button type="button" onClick={() => onNavigate('sales-team')} className="hover:text-red-400 transition-colors cursor-pointer">
+                  Meet Our Sales Team
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate('finance')} className="hover:text-red-400 transition-colors cursor-pointer">
+                <button type="button" onClick={() => onNavigate('contact')} className="hover:text-red-400 transition-colors cursor-pointer">
                   Bank, CEDA &amp; NDB Pro-Formas
                 </button>
               </li>
@@ -175,6 +175,11 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <button type="button" onClick={() => onNavigate('service-parts')} className="hover:text-red-400 transition-colors cursor-pointer">
                   Genuine Spare Parts Orders
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => onNavigate('locations')} className="hover:text-red-400 transition-colors cursor-pointer">
+                  Warehouses &amp; Inventory Yards
                 </button>
               </li>
               <li>
@@ -240,7 +245,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* SEO Breadcrumbs / Tag Cloud */}
         <div className="mt-12 pt-6 border-t border-[#181a23] text-[11px] text-gray-500">
           <p className="mb-2">
-            <strong className="text-gray-400">RY AGRI Botswana Machinery Categories:</strong> Tractors for sale in Botswana &bull; Mmamashia agricultural machinery hub &bull; Pandamatenga heavy commercial tractors &bull; Pro-forma invoices for CEDA, NDB &amp; bank buyers &bull; Disc ploughs Botswana &bull; Precision grain planters &bull; Crop sprayers &bull; Round balers &amp; hammer mills &bull; Water pumps &bull; Agro mechanization Botswana.
+            <strong className="text-gray-400">RY AGRI Botswana Locations &amp; Lineup:</strong> Mmamashia Main Warehouse &bull; Kang, Botswana &bull; Francistown, Botswana &bull; Palapye, Botswana &bull; 4WD &amp; walking tractors &bull; Pro-forma invoices for CEDA, NDB &amp; bank buyers &bull; Disc ploughs &bull; Precision grain planters &bull; Crop sprayers &bull; Round balers &amp; hammer mills &bull; Water pumps.
           </p>
         </div>
 

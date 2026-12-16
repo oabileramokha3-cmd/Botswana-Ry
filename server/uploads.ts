@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8MB
+export const MAX_QUOTE_BYTES = 10 * 1024 * 1024; // 10MB
 
 export function detectImageExtension(buffer: Buffer): '.png' | '.jpg' | '.webp' | null {
   if (buffer.length < 12) {
@@ -38,6 +39,26 @@ export function detectImageExtension(buffer: Buffer): '.png' | '.jpg' | '.webp' 
   ) {
     return '.webp';
   }
+  return null;
+}
+
+export function detectQuoteExtension(
+  buffer: Buffer
+): { ext: '.pdf' | '.png' | '.jpg' | '.webp'; contentType: string } | null {
+  if (
+    buffer.length >= 5 &&
+    buffer[0] === 0x25 && // %
+    buffer[1] === 0x50 && // P
+    buffer[2] === 0x44 && // D
+    buffer[3] === 0x46 && // F
+    buffer[4] === 0x2d // -
+  ) {
+    return { ext: '.pdf', contentType: 'application/pdf' };
+  }
+  const imgExt = detectImageExtension(buffer);
+  if (imgExt === '.png') return { ext: '.png', contentType: 'image/png' };
+  if (imgExt === '.jpg') return { ext: '.jpg', contentType: 'image/jpeg' };
+  if (imgExt === '.webp') return { ext: '.webp', contentType: 'image/webp' };
   return null;
 }
 
@@ -90,6 +111,74 @@ export async function saveUploadedImage(
   };
 }
 
+export async function saveUploadedQuoteFile(
+  uploadDir: string,
+  base64Payload: string,
+  originalFileName?: string
+): Promise<{
+  publicUrl: string;
+  fileName: string;
+  sizeBytes: number;
+  contentType: string;
+  buffer: Buffer;
+}> {
+  if (typeof base64Payload !== 'string' || !base64Payload.trim()) {
+    throw new Error('Please upload a quotation file (PDF, PNG, JPG, or WEBP).');
+  }
+
+  let rawBase64 = base64Payload.trim();
+  const dataUrlPrefix =
+    /^data:(application\/pdf|image\/(?:png|jpeg|jpg|webp));base64,(.+)$/i;
+  const match = rawBase64.match(dataUrlPrefix);
+  if (rawBase64.startsWith('data:')) {
+    if (!match) {
+      throw new Error('Quotation uploads must be a PDF, PNG, JPG, or WEBP file.');
+    }
+    rawBase64 = match[2];
+  }
+
+  if (rawBase64.length > MAX_QUOTE_BYTES * 1.45) {
+    throw new Error('Quotation file exceeds the 10MB maximum upload limit.');
+  }
+
+  const buffer = Buffer.from(rawBase64, 'base64');
+  if (buffer.length === 0 || buffer.length > MAX_QUOTE_BYTES) {
+    throw new Error('Quotation file must be a valid non-empty PDF or image under 10MB.');
+  }
+
+  const detected = detectQuoteExtension(buffer);
+  if (!detected) {
+    throw new Error(
+      'Invalid or unsupported quotation file format. Please upload a valid PDF, PNG, JPG, or WEBP.'
+    );
+  }
+
+  const quotesDir = path.resolve(uploadDir, 'quotes');
+  await fs.mkdir(quotesDir, { recursive: true });
+
+  const safeStoredName = `${crypto.randomUUID()}${detected.ext}`;
+  const targetPath = path.resolve(quotesDir, safeStoredName);
+  if (!targetPath.startsWith(quotesDir + path.sep)) {
+    throw new Error('Invalid quote target path.');
+  }
+
+  await fs.writeFile(targetPath, buffer);
+
+  const cleanedOriginal = String(originalFileName || `RY-AGRI-Quote${detected.ext}`)
+    .replace(/[\r\n\0/\\]+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  const displayName = cleanedOriginal || `RY-AGRI-Quote${detected.ext}`;
+
+  return {
+    publicUrl: `/uploads/quotes/${safeStoredName}`,
+    fileName: displayName,
+    sizeBytes: buffer.length,
+    contentType: detected.contentType,
+    buffer,
+  };
+}
+
 export function sanitizeImageUrl(rawUrl: string): string | null {
   if (typeof rawUrl !== 'string') {
     return null;
@@ -115,4 +204,27 @@ export function sanitizeImageUrl(rawUrl: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function sanitizeWhatsAppUrl(rawLink?: string, rawPhone?: string): string {
+  const link = (rawLink || '').trim();
+  if (link) {
+    try {
+      const parsed = new URL(link);
+      const host = parsed.hostname.toLowerCase();
+      if (
+        parsed.protocol === 'https:' &&
+        (host === 'wa.me' || host === 'api.whatsapp.com' || host === 'whatsapp.com' || host === 'www.whatsapp.com')
+      ) {
+        return parsed.toString();
+      }
+    } catch {
+      // Fall back to phone digits if link wasn't a valid URL
+    }
+  }
+  const digits = (rawPhone || '').replace(/\D/g, '');
+  if (digits.length >= 7) {
+    return `https://wa.me/${digits}`;
+  }
+  return '';
 }

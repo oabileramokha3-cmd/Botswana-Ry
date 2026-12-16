@@ -141,10 +141,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             type="button"
-            onClick={() => handleNavClick('finance')}
+            onClick={() => handleNavClick('sales-team')}
             className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all whitespace-nowrap shrink-0"
           >
-            Buyer Financing
+            Sales Team
           </button>
 
           <button
@@ -173,32 +173,38 @@ export const Header: React.FC<HeaderProps> = ({
                 className="absolute top-full left-0 mt-2 w-72 bg-[#12141a] border border-[#2b303d] rounded-xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-1"
               >
                 <div className="px-3 py-2 border-b border-gray-800 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                  RY AGRI Botswana Locations
+                  RY AGRI Botswana Warehouses
                 </div>
-                {branches.map((b, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    className="w-full p-2.5 rounded-lg hover:bg-[#1c202a] transition-colors cursor-pointer text-left"
-                    onClick={() => {
-                      setBranchesDropdownOpen(false);
-                      handleNavClick('locations');
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-xs text-white">{b.name}</span>
-                      {b.isHQ && (
-                        <span className="text-[9px] bg-red-950 text-red-400 border border-red-800 px-1.5 py-0.5 rounded shrink-0">
-                          HQ
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-gray-400 truncate mt-0.5">{b.address}</p>
-                    <p className="text-[11px] text-red-400 font-medium mt-0.5 tabular-nums">
-                      {b.phone} &middot; WA {b.whatsapp}
-                    </p>
-                  </button>
-                ))}
+                {branches.map((b, i) => {
+                  const hasPhone = Boolean(b.phone && b.phone.trim());
+                  const hasWa = Boolean(b.whatsapp && b.whatsapp.trim());
+                  return (
+                    <button
+                      type="button"
+                      key={i}
+                      className="w-full p-2.5 rounded-lg hover:bg-[#1c202a] transition-colors cursor-pointer text-left"
+                      onClick={() => {
+                        setBranchesDropdownOpen(false);
+                        handleNavClick('locations');
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-xs text-white">{b.name}</span>
+                        {b.isHQ && (
+                          <span className="text-[9px] bg-red-950 text-red-400 border border-red-800 px-1.5 py-0.5 rounded shrink-0">
+                            MAIN
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-gray-400 truncate mt-0.5">{b.address}</p>
+                      <p className="text-[11px] text-red-400 font-medium mt-0.5 tabular-nums">
+                        {hasPhone || hasWa
+                          ? [hasPhone ? b.phone : '', hasWa ? `WA ${b.whatsapp}` : ''].filter(Boolean).join(' · ')
+                          : 'Regional Inventory Yard'}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -265,10 +271,10 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => handleNavClick('finance')}
+              onClick={() => handleNavClick('sales-team')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-[#1a1d26] flex items-center justify-between"
             >
-              <span>Buyer Financing &amp; Pro-Formas</span>
+              <span>Sales Team &amp; Direct Quotes</span>
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button
@@ -284,7 +290,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => handleNavClick('locations')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
-              <span>Branches (Mmamashia, Pandamatenga, Francistown, Ghanzi)</span>
+              <span>Warehouses (Mmamashia, Kang, Francistown, Palapye)</span>
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button

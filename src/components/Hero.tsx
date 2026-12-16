@@ -15,18 +15,21 @@ import { MachineryCategory } from '../types';
 import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
 
 interface HeroProps {
+  heroBackgroundUrl?: string;
   onSearchSubmit: (query: string, category: MachineryCategory) => void;
   onExploreClick: () => void;
-  onFinanceClick: () => void;
+  onQuoteClick: () => void;
 }
 
 export const Hero: React.FC<HeroProps> = ({
+  heroBackgroundUrl,
   onSearchSubmit,
   onExploreClick,
-  onFinanceClick,
+  onQuoteClick,
 }) => {
   const [quickQuery, setQuickQuery] = React.useState('');
   const [quickCat, setQuickCat] = React.useState<MachineryCategory>('all');
+  const activeHeroImage = heroBackgroundUrl || '/assets/catalog/field-tractor-trailer.jpg';
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,7 +41,7 @@ export const Hero: React.FC<HeroProps> = ({
       {/* Background with dark overlay & subtle gradient vignette */}
       <div className="absolute inset-0 z-0">
         <img
-          src="/assets/catalog/field-tractor-trailer.jpg"
+          src={activeHeroImage}
           alt="RY AGRI tractor and heavy farm trailer operating in Botswana"
           className="w-full h-full object-cover object-center opacity-45 scale-105"
         />
@@ -75,7 +78,7 @@ export const Hero: React.FC<HeroProps> = ({
 
             {/* Sub-headline */}
             <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
-              One-stop service of agricultural machinery from {RY_AGRI_CONTACT.address}. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, mini excavators, disc ploughs, planters, balers, sprayers, mills, and water pumps — available for cash buyers as well as customers funded by CEDA, NDB, and commercial banks.
+              One-stop service of agricultural machinery from our Main Warehouse at {RY_AGRI_CONTACT.address}, with regional inventory in Kang, Francistown, and Palapye. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, disc ploughs, planters, balers, sprayers, mills, and water pumps — welcoming cash buyers as well as customers funded by CEDA, NDB, and commercial banks.
             </p>
 
             {/* CTAs */}
@@ -101,11 +104,11 @@ export const Hero: React.FC<HeroProps> = ({
 
               <button
                 type="button"
-                onClick={onFinanceClick}
+                onClick={onQuoteClick}
                 className="w-full sm:w-auto px-4 py-3 rounded-lg bg-[#161821] hover:bg-[#1f222d] text-white border border-[#2b303d] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FileCheck className="w-4 h-4 text-red-400" />
-                <span>Financing &amp; Pro-Formas</span>
+                <span>Request Official Quote</span>
               </button>
 
               <a
@@ -124,8 +127,8 @@ export const Hero: React.FC<HeroProps> = ({
               <div className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-white">Mmamashia HQ</div>
-                  <div className="text-gray-400 text-[11px]">No 4, Lot 28, Mmamashia</div>
+                  <div className="font-bold text-white">Mmamashia Main Warehouse</div>
+                  <div className="text-gray-400 text-[11px]">Plus Kang, F/town &amp; Palapye</div>
                 </div>
               </div>
 
@@ -141,7 +144,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <Award className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-white">CEDA &amp; NDB Welcome</div>
-                  <div className="text-gray-400 text-[11px]">Pro-formas for funded buyers</div>
+                  <div className="text-gray-400 text-[11px]">Official BWP quotations</div>
                 </div>
               </div>
 
@@ -213,7 +216,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <div className="bg-[#181a23] p-3 rounded-lg border border-[#232734] text-xs text-gray-300 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>In-Stock in Mmamashia &amp; Pandamatenga</span>
+                    <span>Mmamashia Main Warehouse, Kang, Francistown &amp; Palapye</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />

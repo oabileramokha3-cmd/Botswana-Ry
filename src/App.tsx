@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BOTSWANA_BRANCHES,
   INVENTORY_ITEMS,
 } from './data/inventory';
 import type {
   BranchLocation,
+  CustomerReview,
   FilterState,
   MachineryCategory,
   MachineryItem,
+  SalesRepPublic,
+  SiteSettings,
 } from './types';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -15,7 +18,7 @@ import { FilterBar } from './components/FilterBar';
 import { MachineryCard } from './components/MachineryCard';
 import { MachineryDetailModal } from './components/MachineryDetailModal';
 import { ComparisonDrawer } from './components/ComparisonDrawer';
-import { FinanceCalculator } from './components/FinanceCalculator';
+import { SalesTeamSection } from './components/SalesTeamSection';
 import { ServicesAndParts } from './components/ServicesAndParts';
 import { BotswanaRegions } from './components/BotswanaRegions';
 import { Testimonials } from './components/Testimonials';
@@ -39,6 +42,11 @@ function isPortalHash(): boolean {
 export default function App() {
   const [inventory, setInventory] = useState<MachineryItem[]>(INVENTORY_ITEMS);
   const [branches, setBranches] = useState<BranchLocation[]>(BOTSWANA_BRANCHES);
+  const [salesTeam, setSalesTeam] = useState<SalesRepPublic[]>([]);
+  const [reviews, setReviews] = useState<CustomerReview[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>({
+    heroBackgroundUrl: '/assets/catalog/field-tractor-trailer.jpg',
+  });
   const [portalOpen, setPortalOpen] = useState<boolean>(isPortalHash);
   const [portalSession, setPortalSession] = useState<PortalSession | null>(null);
 
@@ -58,15 +66,13 @@ export default function App() {
   // Selected item for full specs modal
   const [selectedMachine, setSelectedMachine] = useState<MachineryItem | null>(null);
 
-  // Machine selected specifically for the contact quote form
+  // Machine & sales rep selected for the contact quote form
   const [inquiryMachine, setInquiryMachine] = useState<MachineryItem | null>(null);
+  const [selectedSalesRepId, setSelectedSalesRepId] = useState<string>('');
 
   // Compared items (up to 3)
   const [comparedItems, setComparedItems] = useState<MachineryItem[]>([]);
   const [compareDrawerOpen, setCompareDrawerOpen] = useState(false);
-
-  // Prefilled notes from Finance Calculator
-  const [prefilledFinanceNotes, setPrefilledFinanceNotes] = useState('');
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -78,25 +84,32 @@ export default function App() {
     }, 4000);
   };
 
-  useEffect(() => {
-    let active = true;
-    fetchCatalog()
-      .then((data) => {
-        if (!active) return;
-        if (Array.isArray(data.inventory) && data.inventory.length > 0) {
-          setInventory(data.inventory);
-        }
-        if (Array.isArray(data.branches) && data.branches.length > 0) {
-          setBranches(data.branches);
-        }
-      })
-      .catch(() => {
-        // Keep bundled initial data if catalog endpoint is temporarily unreachable
-      });
-    return () => {
-      active = false;
-    };
+  const refreshPublicCatalog = useCallback(async () => {
+    try {
+      const data = await fetchCatalog();
+      if (Array.isArray(data.inventory) && data.inventory.length > 0) {
+        setInventory(data.inventory);
+      }
+      if (Array.isArray(data.branches) && data.branches.length > 0) {
+        setBranches(data.branches);
+      }
+      if (Array.isArray(data.salesTeam)) {
+        setSalesTeam(data.salesTeam);
+      }
+      if (Array.isArray(data.reviews)) {
+        setReviews(data.reviews);
+      }
+      if (data.siteSettings?.heroBackgroundUrl) {
+        setSiteSettings(data.siteSettings);
+      }
+    } catch {
+      // Keep bundled initial data if catalog endpoint is temporarily unreachable
+    }
   }, []);
+
+  useEffect(() => {
+    refreshPublicCatalog();
+  }, [refreshPublicCatalog]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -117,6 +130,7 @@ export default function App() {
       window.history.replaceState(null, '', window.location.pathname || '/');
     }
     setPortalOpen(false);
+    refreshPublicCatalog();
     window.scrollTo({ top: 0 });
   };
 
@@ -220,6 +234,18 @@ export default function App() {
     showToast(`Selected ${item.name} for official quotation.`);
   };
 
+  // Select sales rep from Sales Team section
+  const handleSelectSalesRep = (repId: string) => {
+    setSelectedSalesRepId(repId);
+    handleNavigate('contact');
+    const matched = salesTeam.find((r) => r.id === repId);
+    if (matched) {
+      showToast(`Quotation enquiry routed to ${matched.displayName}.`);
+    } else {
+      showToast('Using General Dealership Quotation Desk.');
+    }
+  };
+
   // Hero Quick Search
   const handleHeroSearch = (query: string, category: MachineryCategory) => {
     setFilters((prev) => ({
@@ -228,13 +254,6 @@ export default function App() {
       category: category,
     }));
     handleNavigate('inventory');
-  };
-
-  // Finance prefill handler
-  const handleFinancePrefill = (notes: string, program: string) => {
-    setPrefilledFinanceNotes(notes);
-    handleNavigate('contact');
-    showToast(`Applied ${program} calculation to quotation request form.`);
   };
 
   return (
@@ -262,6 +281,9 @@ export default function App() {
           onInventoryUpdated={setInventory}
           branches={branches}
           onBranchesUpdated={setBranches}
+          siteSettings={siteSettings}
+          onSiteSettingsUpdated={setSiteSettings}
+          onPublicCatalogRefresh={refreshPublicCatalog}
           onBackToStorefront={closePortalView}
           onToast={showToast}
         />
@@ -281,9 +303,10 @@ export default function App() {
             {/* Hero Section */}
             <div id="hero">
               <Hero
+                heroBackgroundUrl={siteSettings.heroBackgroundUrl}
                 onSearchSubmit={handleHeroSearch}
                 onExploreClick={() => handleNavigate('inventory')}
-                onFinanceClick={() => handleNavigate('finance')}
+                onQuoteClick={() => handleNavigate('contact')}
               />
             </div>
 
@@ -363,17 +386,25 @@ export default function App() {
               )}
             </section>
 
-            {/* Botswana Agricultural Finance Calculator */}
-            <FinanceCalculator onPreFillInquiry={handleFinancePrefill} />
+            {/* Botswana Sales Team & Direct Quote Routing */}
+            <SalesTeamSection
+              salesTeam={salesTeam}
+              selectedSalesRepId={selectedSalesRepId}
+              onSelectSalesRep={handleSelectSalesRep}
+            />
 
             {/* Mobile Field Service & Spare Parts */}
             <ServicesAndParts onSuccessToast={showToast} />
 
-            {/* Nationwide Depot Network */}
+            {/* Nationwide Warehouse & Inventory Network */}
             <BotswanaRegions branches={branches} />
 
-            {/* Real Farmer Reviews & Case Studies */}
-            <Testimonials />
+            {/* Customer Reviews & Feedback (Blank Until Customer Submissions) */}
+            <Testimonials
+              reviews={reviews}
+              onReviewAdded={(newReview) => setReviews((prev) => [newReview, ...prev])}
+              onSuccessToast={showToast}
+            />
 
             {/* Knowledge Base & FAQs */}
             <FaqSection />
@@ -381,9 +412,11 @@ export default function App() {
             {/* Interactive Contact & Quotation Form */}
             <ContactInquirySection
               inventory={inventory}
+              salesTeam={salesTeam}
+              selectedSalesRepId={selectedSalesRepId}
+              onSelectSalesRepId={setSelectedSalesRepId}
               selectedMachine={inquiryMachine}
               onClearSelectedMachine={() => setInquiryMachine(null)}
-              prefilledNotes={prefilledFinanceNotes}
             />
           </main>
 
@@ -420,4 +453,3 @@ export default function App() {
     </div>
   );
 }
-

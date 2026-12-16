@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Image as ImageIcon,
   KeyRound,
   Lock,
   LogOut,
@@ -21,6 +22,7 @@ import type {
   MachineryItem,
   PortalUserPublic,
   ServiceRequestRecord,
+  SiteSettings,
 } from '../../types';
 import { RY_AGRI_CONTACT } from '../../utils/contact';
 import {
@@ -35,6 +37,7 @@ import { RequestsManager } from './RequestsManager';
 import { MachineryManager } from './MachineryManager';
 import { StaffManager } from './StaffManager';
 import { BranchesManager } from './BranchesManager';
+import { SiteAppearanceManager } from './SiteAppearanceManager';
 
 interface AdminPortalProps {
   session: PortalSession | null;
@@ -43,11 +46,14 @@ interface AdminPortalProps {
   onInventoryUpdated: (nextInventory: MachineryItem[]) => void;
   branches: BranchLocation[];
   onBranchesUpdated: (nextBranches: BranchLocation[]) => void;
+  siteSettings: SiteSettings;
+  onSiteSettingsUpdated: (nextSettings: SiteSettings) => void;
+  onPublicCatalogRefresh: () => void;
   onBackToStorefront: () => void;
   onToast: (msg: string) => void;
 }
 
-type PortalTab = 'requests' | 'machinery' | 'branches' | 'staff';
+type PortalTab = 'requests' | 'machinery' | 'branches' | 'staff' | 'appearance';
 
 function isAdminRole(role?: string): boolean {
   return role === 'admin' || role === 'owner';
@@ -64,12 +70,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onInventoryUpdated,
   branches,
   onBranchesUpdated,
+  siteSettings,
+  onSiteSettingsUpdated,
+  onPublicCatalogRefresh,
   onBackToStorefront,
   onToast,
 }) => {
   const [authStatusLoading, setAuthStatusLoading] = useState(true);
   const [portalConfigured, setPortalConfigured] = useState(true);
   const [authMode, setAuthMode] = useState<'environment' | 'database' | 'unconfigured' | null>(null);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [apiUnavailable, setApiUnavailable] = useState(false);
 
   // Auth form states
@@ -101,6 +111,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         if (!active) return;
         setPortalConfigured(Boolean(status.portalConfigured));
         setAuthMode(status.authMode ?? null);
+        setSmtpConfigured(Boolean(status.smtpConfigured));
         setApiUnavailable(false);
         setAuthError(null);
       })
@@ -124,13 +135,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       const reqData = await fetchPortalRequests(activeSession.token);
       setInquiries(reqData.inquiries);
       setServiceRequests(reqData.serviceRequests);
+      if (typeof reqData.smtpConfigured === 'boolean') {
+        setSmtpConfigured(reqData.smtpConfigured);
+      }
 
       if (isAdminRole(activeSession.user.role)) {
         const staffData = await fetchStaffAccounts(activeSession.token);
         setStaffUsers(staffData.users);
       } else {
         setStaffUsers([]);
-        if (activeTab === 'staff' || activeTab === 'branches') {
+        if (activeTab === 'staff' || activeTab === 'branches' || activeTab === 'appearance') {
           setActiveTab('requests');
         }
       }
@@ -356,14 +370,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     },
     {
       id: 'branches',
-      label: 'Branches & Depots',
+      label: 'Warehouses & Depots',
       icon: <MapPin className="w-4 h-4" />,
       adminOnly: true,
     },
     {
       id: 'staff',
-      label: 'Staff & Passwords',
+      label: 'Sales Team & Staff',
       icon: <Users className="w-4 h-4" />,
+      adminOnly: true,
+    },
+    {
+      id: 'appearance',
+      label: 'Website Header',
+      icon: <ImageIcon className="w-4 h-4" />,
       adminOnly: true,
     },
   ];
@@ -511,20 +531,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <header className="bg-[#0d1017] border-b border-[#212635] px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
-              {activeTab === 'requests' && 'Customer Details & Requests'}
+              {activeTab === 'requests' && 'Customer Enquiries & Quotation Dispatch'}
               {activeTab === 'machinery' && 'Machinery Inventory & Pictures'}
-              {activeTab === 'branches' && 'Botswana Depots & Contact Details'}
-              {activeTab === 'staff' && 'Staff Accounts & Access Passwords'}
+              {activeTab === 'branches' && 'Mmamashia Main Warehouse & Regional Yards'}
+              {activeTab === 'staff' && 'Sales Team Profiles, Staff & Passwords'}
+              {activeTab === 'appearance' && 'Website Heading Background Picture'}
             </h1>
             <p className="text-xs text-gray-400">
               {activeTab === 'requests' &&
-                'Follow up on customer quotations, pro-forma invoices for bank, CEDA, and NDB-funded buyers, and mobile field service dispatches.'}
+                'View customer enquiries, upload prepared quotation PDFs/images, and send them to customer email or WhatsApp.'}
               {activeTab === 'machinery' &&
                 'Upload equipment photos, update BWP pricing, and manage tractor & implement stock.'}
               {activeTab === 'branches' &&
-                'Keep depot addresses, office phones, and WhatsApp lines synchronized across the storefront.'}
+                'Manage Mmamashia Main Warehouse plus Kang, Francistown, and Palapye phone numbers and yard info.'}
               {activeTab === 'staff' &&
-                'Create dealership staff logins, assign branch access, and reset passwords securely.'}
+                'Create sales team accounts, set passwords manually, upload team photos & WhatsApp links, and publish reps on the website.'}
+              {activeTab === 'appearance' &&
+                'Upload or select the background picture shown behind the main website heading banner.'}
             </p>
           </div>
 
@@ -543,6 +566,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {activeTab === 'requests' && (
             <RequestsManager
               token={session.token}
+              smtpConfigured={smtpConfigured}
               inquiries={inquiries}
               serviceRequests={serviceRequests}
               onInquiryUpdated={(updated) =>
@@ -578,8 +602,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <StaffManager
               token={session.token}
               currentUserId={session.user.id}
+              branches={branches}
               users={staffUsers}
               onUsersUpdated={setStaffUsers}
+              onSalesTeamChanged={onPublicCatalogRefresh}
+              onToast={onToast}
+            />
+          )}
+
+          {activeTab === 'appearance' && isAdminRole(session.user.role) && (
+            <SiteAppearanceManager
+              token={session.token}
+              siteSettings={siteSettings}
+              onSiteSettingsUpdated={onSiteSettingsUpdated}
               onToast={onToast}
             />
           )}

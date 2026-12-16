@@ -178,7 +178,7 @@ test('Portal router enforces login-only access, strips env quotes, keeps serverl
         });
         assert.equal(meOnBRes.status, 200);
 
-        // 7. Admin creates a staff account
+        // 7. Admin creates a sales team account displayed on website
         const createStaffRes = await fetch(`${baseUrl}/api/portal/staff`, {
           method: 'POST',
           headers: {
@@ -188,14 +188,79 @@ test('Portal router enforces login-only access, strips env quotes, keeps serverl
           body: JSON.stringify({
             username: 'kabo.sales',
             displayName: 'Kabo M.',
+            title: 'Tractor Sales Consultant',
             password: 'StaffPassword!2026',
             role: 'staff',
-            branch: 'Mmamashia HQ',
+            branch: 'Kang, Botswana',
+            whatsapp: '+267 74 448 655',
+            showOnWebsite: true,
           }),
         });
         assert.equal(createStaffRes.status, 201);
+        const createdStaffJson = (await createStaffRes.json()) as {
+          user: { id: string; displayName: string };
+        };
 
-        // 8. Staff account signs in and can access inquiries but is denied admin-only endpoints (403)
+        // Public catalog reflects salesTeam, new branches, and starts with 0 reviews
+        const publicCatalogRes = await fetch(`${baseUrl}/api/catalog`);
+        assert.equal(publicCatalogRes.status, 200);
+        const publicCatalog = (await publicCatalogRes.json()) as {
+          salesTeam: { id: string; displayName: string; whatsappUrl: string }[];
+          branches: { name: string }[];
+          reviews: unknown[];
+          siteSettings: { heroBackgroundUrl: string };
+        };
+        assert.equal(publicCatalog.reviews.length, 0);
+        assert.equal(publicCatalog.salesTeam.length, 1);
+        assert.equal(publicCatalog.salesTeam[0].displayName, 'Kabo M.');
+        assert.equal(publicCatalog.branches[0].name, 'Mmamashia Main Warehouse & Head Office');
+
+        // Public customer submits a review and an inquiry routed to Kabo M.
+        const reviewRes = await fetch(`${baseUrl}/api/reviews`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            author: 'Molepolole Growers',
+            location: 'Kweneng',
+            equipmentPurchased: 'TB504 Tractor',
+            rating: 5,
+            text: 'Excellent machinery handover and support.',
+          }),
+        });
+        assert.equal(reviewRes.status, 201);
+        const reviewJson = (await reviewRes.json()) as { review: { id: string } };
+
+        const inqRes = await fetch(`${baseUrl}/api/inquiries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: 'Boitumelo P.',
+            phone: '+267 71 223 344',
+            email: 'boitumelo@farm.bw',
+            district: 'Kgalagadi (Tsabong, Kang)',
+            farmingType: 'Commercial Arable',
+            machineryId: 'wheeled-tractor-rn-rk-rd',
+            preferredSalesId: createdStaffJson.user.id,
+            inquiryType: 'Instant Price Quote',
+            notes: 'Need quotation for RN904.',
+          }),
+        });
+        assert.equal(inqRes.status, 201);
+        const inqJson = (await inqRes.json()) as { assignedTo: string };
+        assert.equal(inqJson.assignedTo, 'Kabo M.');
+
+        // Admin updates hero background image
+        const heroUpdateRes = await fetch(`${baseUrl}/api/portal/site-settings`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({ heroBackgroundUrl: '/assets/catalog/tractor-field-1.jpg' }),
+        });
+        assert.equal(heroUpdateRes.status, 200);
+
+        // 8. Staff account signs in and can access inquiries & upload/send quote, but is denied admin-only endpoints (403)
         const staffLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -215,11 +280,61 @@ test('Portal router enforces login-only access, strips env quotes, keeps serverl
           headers: { Authorization: `Bearer ${staffLoginJson.token}` },
         });
         assert.equal(staffRequestsRes.status, 200);
+        const staffReqJson = (await staffRequestsRes.json()) as {
+          inquiries: { id: string; status: string }[];
+        };
+        assert.equal(staffReqJson.inquiries.length, 1);
 
+        // Staff uploads PDF quote for customer
+        const pdfBytes = Buffer.from('%PDF-1.4\n%Test Quote PDF\n%%EOF', 'utf8');
+        const sendQuoteRes = await fetch(
+          `${baseUrl}/api/portal/inquiries/${staffReqJson.inquiries[0].id}/send-quote`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${staffLoginJson.token}`,
+            },
+            body: JSON.stringify({
+              fileName: 'RY-Quote.pdf',
+              fileData: `data:application/pdf;base64,${pdfBytes.toString('base64')}`,
+              deliveryMethod: 'email',
+              recipientEmail: 'boitumelo@farm.bw',
+              subject: 'Your RN904 Quote',
+              message: 'Please see attached quotation.',
+            }),
+          }
+        );
+        assert.equal(sendQuoteRes.status, 201);
+        const sendQuoteJson = (await sendQuoteRes.json()) as {
+          ok: boolean;
+          inquiry: { status: string; sentQuotes: unknown[] };
+        };
+        assert.equal(sendQuoteJson.ok, true);
+        assert.equal(sendQuoteJson.inquiry.status, 'Quoted');
+        assert.equal(sendQuoteJson.inquiry.sentQuotes.length, 1);
+
+        // Admin-only routes blocked for staff
         const staffStaffListRes = await fetch(`${baseUrl}/api/portal/staff`, {
           headers: { Authorization: `Bearer ${staffLoginJson.token}` },
         });
         assert.equal(staffStaffListRes.status, 403);
+
+        const staffHeroRes = await fetch(`${baseUrl}/api/portal/site-settings`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${staffLoginJson.token}`,
+          },
+          body: JSON.stringify({ heroBackgroundUrl: '/assets/catalog/tractor-field-2.jpg' }),
+        });
+        assert.equal(staffHeroRes.status, 403);
+
+        const staffDeleteReviewRes = await fetch(`${baseUrl}/api/portal/reviews/${reviewJson.review.id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${staffLoginJson.token}` },
+        });
+        assert.equal(staffDeleteReviewRes.status, 403);
 
         const staffDeleteItemRes = await fetch(`${baseUrl}/api/portal/inventory/wheeled-tractor-rn-rk-rd`, {
           method: 'DELETE',
@@ -239,4 +354,5 @@ test('Portal router enforces login-only access, strips env quotes, keeps serverl
     }
   });
 });
+
 

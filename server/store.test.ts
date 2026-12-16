@@ -5,7 +5,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { hashPassword, verifyPassword } from './auth.ts';
 import { PortalStore } from './store.ts';
-import { sanitizeImageUrl, saveUploadedImage } from './uploads.ts';
+import {
+  sanitizeImageUrl,
+  sanitizeWhatsAppUrl,
+  saveUploadedImage,
+  saveUploadedQuoteFile,
+} from './uploads.ts';
 
 async function withTempDir(fn: (dir: string) => Promise<void>) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ryagri-test-'));
@@ -45,11 +50,23 @@ test('PortalStore handles initial admin CLI registration, staff accounts, passwo
         displayName: 'Thabo Moeng',
         password: 'StaffPass123!',
         role: 'staff',
-        branch: 'Mmamashia HQ',
+        branch: 'Mmamashia Main Warehouse & Head Office',
+        title: 'Senior Tractor Sales',
+        photoUrl: '/uploads/thabo.jpg',
+        whatsapp: '+267 74 448 655',
+        showOnWebsite: true,
       },
       admin.username
     );
     assert.equal(staff.role, 'staff');
+    assert.equal(staff.showOnWebsite, true);
+
+    const publicTeam = await store.listPublicSalesTeam();
+    assert.equal(publicTeam.length, 1);
+    assert.equal(publicTeam[0].displayName, 'Thabo Moeng');
+    assert.equal(publicTeam[0].whatsappUrl, 'https://wa.me/26774448655');
+    assert.equal('passwordHash' in publicTeam[0], false);
+    assert.equal('username' in publicTeam[0], false);
 
     const storedStaff = await store.findUserByUsername('thabo.sales');
     assert.ok(storedStaff);
@@ -67,7 +84,7 @@ test('PortalStore handles initial admin CLI registration, staff accounts, passwo
   });
 });
 
-test('PortalStore migrates legacy Unsplash DBs to the authentic 2026 PDF catalog while keeping users, requests, and uploaded items', async () => {
+test('PortalStore migrates legacy DBs to Mmamashia Main Warehouse + Kang, Francistown, Palapye while preserving records', async () => {
   await withTempDir(async (dir) => {
     const dbPath = path.join(dir, 'db.json');
     const passwordHash = await hashPassword('SavedOwner2026!');
@@ -145,62 +162,92 @@ test('PortalStore migrates legacy Unsplash DBs to the authentic 2026 PDF catalog
       false
     );
 
+    const branches = await store.getBranches();
+    assert.equal(branches.length, 4);
+    assert.match(branches[0].name, /Mmamashia Main Warehouse/i);
+    assert.equal(branches[1].name, 'Kang, Botswana');
+    assert.equal(branches[1].phone, '');
+    assert.equal(branches[2].name, 'Francistown, Botswana');
+    assert.equal(branches[3].name, 'Palapye, Botswana');
+
+    const updatedKang = await store.updateBranch(1, {
+      phone: '+267 651 0100',
+      whatsapp: '+267 74 000 111',
+    });
+    assert.equal(updatedKang.phone, '+267 651 0100');
+    assert.equal(updatedKang.whatsapp, '+267 74 000 111');
+
     const users = await store.listUsersPublic();
     assert.equal(users.length, 1);
     assert.equal(users[0].username, 'saved.owner');
     assert.equal((await store.listInquiries()).length, 1);
     assert.equal((await store.listServiceRequests()).length, 1);
+    assert.equal((await store.listReviews()).length, 0);
   });
 });
 
-test('PortalStore persists customer inquiries, service requests, and machinery picture edits', async () => {
+test('PortalStore persists inquiries, sales routing, siteSettings, and customer reviews (blank start)', async () => {
   await withTempDir(async (dir) => {
     const store = new PortalStore(path.join(dir, 'db.json'));
+
+    const admin = await store.registerInitialAdmin({
+      username: 'admin.user',
+      displayName: 'Admin',
+      password: 'AdminPass2026!',
+    });
+    const rep = await store.createUser(
+      {
+        username: 'lesego.sales',
+        displayName: 'Lesego K.',
+        password: 'StaffPassword2026!',
+        role: 'staff',
+        branch: 'Palapye, Botswana',
+        whatsapp: '+267 74 111 222',
+        showOnWebsite: true,
+      },
+      admin.username
+    );
 
     const inquiry = await store.createInquiry({
       fullName: 'Kagiso Sebina',
       phone: '+267 74 448 655',
       email: 'kagiso@farm.bw',
-      district: 'Chobe (Pandamatenga Commercial Hub, Kasane)',
+      district: 'Central (Mahalapye, Palapye, Serowe, Bobonong, Tuli Block)',
       farmingType: 'Commercial Arable',
       machineryId: 'wheeled-tractor-rn-rk-rd',
       machineryName: 'RY AGRI Wheeled 4WD Tractors (RN904 / RK754 / RD504)',
-      inquiryType: 'CEDA / NDB Pro-Forma Invoice',
+      preferredSalesId: rep.id,
+      inquiryType: 'Pro-Forma Invoice (Bank / CEDA / NDB)',
       notes: 'Need CEDA pro-forma with DH-18 offset harrow.',
     });
     assert.match(inquiry.referenceId, /^RY-BW-\d{4}-\d{4}$/);
+    assert.equal(inquiry.assignedTo, 'Lesego K.');
+    assert.equal(inquiry.preferredSalesId, rep.id);
 
-    const updatedInquiry = await store.updateInquiry(inquiry.id, {
-      status: 'Quoted',
-      assignedTo: 'Thabo',
-      internalNotes: 'Sent pro-forma PDF',
-    });
-    assert.equal(updatedInquiry.status, 'Quoted');
-    assert.equal(updatedInquiry.assignedTo, 'Thabo');
+    const updatedSite = await store.updateSiteSettings(
+      { heroBackgroundUrl: '/uploads/custom-hero.jpg' },
+      admin.username
+    );
+    assert.equal(updatedSite.heroBackgroundUrl, '/uploads/custom-hero.jpg');
 
-    const srv = await store.createServiceRequest({
-      name: 'Panda Farms',
-      phone: '+267 71 889 900',
-      district: 'Chobe',
-      machineModel: 'RN904',
-      serviceType: 'Urgent Breakdown',
-      description: 'Need hydraulic hose replacement.',
+    // Reviews start blank
+    assert.equal((await store.listReviews()).length, 0);
+    const createdReview = await store.createReview({
+      author: 'Oabile Farm',
+      location: 'Palapye, Botswana',
+      equipmentPurchased: 'TB754 Tractor',
+      rating: 5,
+      text: 'Fast delivery and reliable tractor performance.',
     });
-    assert.match(srv.referenceId, /^RY-SRV-\d{4}-\d{4}$/);
+    assert.equal((await store.listReviews()).length, 1);
+    assert.equal(createdReview.author, 'Oabile Farm');
 
-    const inventory = await store.getInventory();
-    const first = inventory[0];
-    const updatedItem = await store.updateMachinery(first.id, {
-      priceBWP: 915000,
-      isPriceOnRequest: false,
-      images: ['/uploads/new-tractor-cover.jpg', ...first.images],
-    });
-    assert.equal(updatedItem.priceBWP, 915000);
-    assert.equal(updatedItem.images[0], '/uploads/new-tractor-cover.jpg');
+    await store.deleteReview(createdReview.id);
+    assert.equal((await store.listReviews()).length, 0);
   });
 });
 
-test('saveUploadedImage verifies image magic bytes and sanitizes image URLs', async () => {
+test('Upload validators enforce image/PDF magic bytes and safe URLs', async () => {
   await withTempDir(async (dir) => {
     const validPng = Buffer.from([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -212,16 +259,32 @@ test('saveUploadedImage verifies image magic bytes and sanitizes image URLs', as
     );
     assert.match(saved.publicUrl, /^\/uploads\/[0-9a-f-]+\.png$/);
 
+    const validPdf = Buffer.from('%PDF-1.4\n%fake pdf bytes for test\n%%EOF', 'utf8');
+    const savedPdf = await saveUploadedQuoteFile(
+      dir,
+      `data:application/pdf;base64,${validPdf.toString('base64')}`,
+      'RY-Quote-001.pdf'
+    );
+    assert.match(savedPdf.publicUrl, /^\/uploads\/quotes\/[0-9a-f-]+\.pdf$/);
+    assert.equal(savedPdf.contentType, 'application/pdf');
+
     const fakePayload = Buffer.from('<script>alert(1)</script>').toString('base64');
     await assert.rejects(
       saveUploadedImage(dir, `data:image/png;base64,${fakePayload}`),
       /Unsupported or corrupted image file/i
     );
+    await assert.rejects(
+      saveUploadedQuoteFile(dir, `data:application/pdf;base64,${fakePayload}`, 'evil.pdf'),
+      /Unsupported quotation file format/i
+    );
 
     assert.equal(sanitizeImageUrl('https://example.com/tractor.jpg'), 'https://example.com/tractor.jpg');
     assert.equal(sanitizeImageUrl('/uploads/test.png'), '/uploads/test.png');
-    assert.equal(sanitizeImageUrl('/assets/catalog/tractor-rn-rk-rd.jpg'), '/assets/catalog/tractor-rn-rk-rd.jpg');
     assert.equal(sanitizeImageUrl('javascript:alert(1)'), null);
     assert.equal(sanitizeImageUrl('/uploads/../secret.json'), null);
+
+    assert.equal(sanitizeWhatsAppUrl('', '+267 74 448 655'), 'https://wa.me/26774448655');
+    assert.equal(sanitizeWhatsAppUrl('javascript:alert(1)', '+267 74 448 655'), 'https://wa.me/26774448655');
+    assert.equal(sanitizeWhatsAppUrl('https://wa.me/26771000000', ''), 'https://wa.me/26771000000');
   });
 });

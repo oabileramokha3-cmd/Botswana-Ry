@@ -46,9 +46,9 @@ const CATEGORIES: { value: MachineryCategory; label: string }[] = [
 
 const STOCK_STATUSES: MachineryItem['stockStatus'][] = [
   'In Stock - Mmamashia',
-  'In Stock - Gaborone',
-  'In Stock - Pandamatenga',
+  'In Stock - Kang',
   'In Stock - Francistown',
+  'In Stock - Palapye',
   'Arriving Soon',
   'Built to Order',
 ];

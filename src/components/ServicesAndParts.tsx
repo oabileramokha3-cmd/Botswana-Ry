@@ -96,7 +96,7 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
               P8.5M In-Stock Genuine Spare Parts
             </h3>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Full warehouse inventory of original fuel filters, hydraulic seal kits, boron disc blades, shear pins, alternator belts, and clutches in Gaborone and Pandamatenga.
+              Full warehouse inventory of original fuel filters, hydraulic seal kits, boron disc blades, shear pins, alternator belts, and clutches stocked at our Mmamashia Main Warehouse with dispatch to Kang, Francistown, and Palapye.
             </p>
             <div className="pt-2 border-t border-white/5 text-[11px] text-gray-300 flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -158,7 +158,7 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({ onSuccessToa
                 Reference: {formSubmittedRef}
               </p>
               <p className="text-xs text-gray-300 max-w-md mx-auto">
-                Thank you, {formData.name}. Our Mmamashia / Pandamatenga mobile service coordinator will call you back shortly at <strong>{formData.phone}</strong> with estimated technician travel time.
+                Thank you, {formData.name}. Our Mmamashia Main Warehouse mobile service coordinator will call you back shortly at <strong>{formData.phone}</strong> with estimated technician travel time.
               </p>
               <button
                 type="button"

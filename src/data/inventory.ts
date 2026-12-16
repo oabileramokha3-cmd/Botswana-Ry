@@ -641,8 +641,8 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
     isPriceOnRequest: true,
     hpRequired: '75 - 105 HP',
     workingWidth: '2,000 - 2,500 mm',
-    stockStatus: 'In Stock - Pandamatenga',
-    location: 'Pandamatenga Agricultural Depot',
+    stockStatus: 'In Stock - Mmamashia',
+    location: 'No 4, Lot 28, Mmamashia, Botswana',
     images: ['/assets/catalog/disc-harrow-hdh.jpg'],
     featured: true,
     tagline: 'Hydraulic Transport Wheels & 23° Gang Angle Heavy Offset Harrow',
@@ -2730,7 +2730,7 @@ export const INVENTORY_ITEMS: MachineryItem[] = [
 
 export const BOTSWANA_BRANCHES: BranchLocation[] = [
   {
-    name: 'Mmamashia Head Office & Central Showroom',
+    name: 'Mmamashia Main Warehouse & Head Office',
     address: 'No 4, Lot 28, Mmamashia, Botswana',
     phone: '+267 396 0357',
     mobile: '+267 7444 8655',
@@ -2738,43 +2738,43 @@ export const BOTSWANA_BRANCHES: BranchLocation[] = [
     email: 'Adminbw@ryagri.com',
     hours: 'Mon - Fri: 07:30 - 17:00 | Sat: 08:00 - 13:00',
     facilities:
-      'One-Stop Agricultural Machinery Hub, Full Showroom, Heavy Workshop, Spare Parts Warehouse',
+      'Main Warehouse, Central Showroom, Tractor & Implement Assembly, Spare Parts Store & Mobile Service Dispatch',
     isHQ: true,
   },
   {
-    name: 'Pandamatenga Agricultural Depot',
-    address: 'Plot 14, Commercial Farms Road, Pandamatenga, Chobe District',
-    phone: '+267 623 2040',
-    mobile: '+267 71 889 900',
-    whatsapp: '+267 71 889 900',
-    email: 'Adminbw@ryagri.com',
-    hours: 'Mon - Sat: 07:00 - 18:00 (Harvest Season 24/7 Hotline)',
-    facilities:
-      'Commercial Tractor & Tillage Yard, Grain Harvesting Support, Mobile Field Service Fleet, Rapid Spares Dispatch',
-    isHQ: false,
-  },
-  {
-    name: 'Francistown Northern Branch',
-    address: 'Plot 4810, Dumela Industrial Area, Francistown',
-    phone: '+267 241 5560',
-    mobile: '+267 74 123 456',
-    whatsapp: '+267 74 123 456',
-    email: 'Adminbw@ryagri.com',
-    hours: 'Mon - Fri: 08:00 - 17:00 | Sat: 08:00 - 12:30',
-    facilities:
-      'Implement Yard, Tractor Sales, Oil & Filter Depot, Mobile Field Unit',
-    isHQ: false,
-  },
-  {
-    name: 'Ghanzi Cattle & Fodder Service Point',
-    address: 'Commercial Hub, Ghanzi Township (Covering Sandveld & Charleshill)',
-    phone: '+267 659 6300',
-    mobile: '+267 75 998 877',
-    whatsapp: '+267 75 998 877',
+    name: 'Kang, Botswana',
+    address: 'Kang, Kgalagadi District, Botswana',
+    phone: '',
+    mobile: '',
+    whatsapp: '',
     email: 'Adminbw@ryagri.com',
     hours: 'Mon - Fri: 08:00 - 17:00',
     facilities:
-      'Hay Balers (R70 / 9Y-1600), Fodder Choppers, Trailers, Field Diagnostic Service',
+      'Regional Agricultural Machinery & Implement Inventory Yard (Direct line to be updated)',
+    isHQ: false,
+  },
+  {
+    name: 'Francistown, Botswana',
+    address: 'Francistown, North-East District, Botswana',
+    phone: '',
+    mobile: '',
+    whatsapp: '',
+    email: 'Adminbw@ryagri.com',
+    hours: 'Mon - Fri: 08:00 - 17:00',
+    facilities:
+      'Northern Inventory Yard, Tractors, Tillage Implements & Field Support',
+    isHQ: false,
+  },
+  {
+    name: 'Palapye, Botswana',
+    address: 'Palapye, Central District, Botswana',
+    phone: '',
+    mobile: '',
+    whatsapp: '',
+    email: 'Adminbw@ryagri.com',
+    hours: 'Mon - Fri: 08:00 - 17:00',
+    facilities:
+      'Central District Inventory Yard, Agricultural Implements & Spare Parts Coordination',
     isHQ: false,
   },
 ];
@@ -2792,66 +2792,35 @@ export const BOTSWANA_DISTRICTS = [
   'Kgalagadi (Tsabong, Kang)',
 ];
 
-export const FARMER_REVIEWS = [
-  {
-    id: 'rev-1',
-    author: 'Tebogo Molefe',
-    location: 'Pandamatenga Commercial Farms',
-    farmingType: 'Commercial Sorghum & Sunflower',
-    equipmentPurchased: 'RN904 4WD Tractor & HDH-24 Hydraulic Disc Harrow',
-    rating: 5,
-    date: 'April 2026',
-    text: 'Operating in the heavy clay of Pandamatenga demands solid iron. Our RN904 and HDH-24 hydraulic disc harrow handle deep residue effortlessly, and the Mmamashia parts team kept us moving without delay during planting.',
-    verified: true,
-  },
-  {
-    id: 'rev-2',
-    author: 'Kagiso & Mpho Sebina',
-    location: 'Barolong Farms, Southern District',
-    farmingType: 'Arable Maize & Dryland Beans',
-    equipmentPurchased: 'TB754 4WD Tractor, PDP-4 Disc Plough & FY-4H Maize Planter',
-    rating: 5,
-    date: 'March 2026',
-    text: 'We purchased our tractor and implement bundle using funding from CEDA. RY AGRI prepared the pro-forma invoices and catalog specifications promptly, and the TB754 and FY-4H planter delivered an even stand across our maize lands.',
-    verified: true,
-  },
-  {
-    id: 'rev-3',
-    author: 'Johan Van Der Merwe',
-    location: 'Ghanzi Rangelands',
-    farmingType: 'Beef Cattle Ranching & Fodder Production',
-    equipmentPurchased: 'TB504 4WD, Haymaking Combo (R70 / DM-165 / RK-4) & 7CX-5T Trailer',
-    rating: 5,
-    date: 'February 2026',
-    text: 'The R70 mini round baler and DM-165 drum mower match our 50HP tractor ideally. Our team cuts, rakes, and stacks neat 25 kg winter fodder bales before hauling them with the 5-tonne 7CX-5T tipper trailer.',
-    verified: true,
-  },
-];
+import type { CustomerReview } from '../types/index.ts';
+
+export const FARMER_REVIEWS: CustomerReview[] = [];
+
 
 export const FAQS = [
   {
     question: 'Does RY AGRI Botswana accept customers funded by CEDA, NDB, or commercial banks?',
     answer:
-      'Yes. We welcome customers purchasing through CEDA (Citizen Entrepreneurial Development Agency), NDB (National Development Bank), and commercial banks, alongside cash buyers. Our Mmamashia team issues official BWP pro-forma invoices, May 2026 factory specification sheets, and warranty documentation to support your funding application.',
+      'Yes. We welcome customers purchasing through CEDA (Citizen Entrepreneurial Development Agency), NDB (National Development Bank), and commercial banks, alongside cash buyers. Our team issues official BWP pro-forma invoices, May 2026 factory specification sheets, and warranty documentation to support your funding application.',
   },
   {
-    question: 'How does field servicing and spare parts support work across Botswana?',
+    question: 'Where are RY AGRI Botswana warehouses and inventory yards located?',
     answer:
-      'RY AGRI Botswana operates from No 4, Lot 28, Mmamashia alongside regional service coordination for Pandamatenga, Francistown, Barolong, Central, and Ghanzi. Fast-moving spare parts—filters, disc blades, baler twine, nozzles, and belts—are stocked for counter pickup or overnight courier dispatch.',
+      'Our Main Warehouse and Head Office is at No 4, Lot 28, Mmamashia, Botswana, supported by regional inventory locations in Kang, Francistown, and Palapye for closer customer access and nationwide field delivery.',
   },
   {
     question: 'Can I bundle a tractor with matching implements (disc plough, planter, sprayer, trailer)?',
     answer:
-      'Yes. All implements in our catalog list exact Matched Power (HP) requirements—from 15 HP walking tractor packages and 28 HP SF280/284 mini tractors up to 50–110 HP TB/RK/RN tractors—so our sales engineers match the right disc harrow, plough, planter, boom sprayer, and 7CX trailer to your tractor.',
+      'Yes. All implements in our catalog list exact Matched Power (HP) requirements—from 15 HP walking tractor packages and 28 HP SF280/284 mini tractors up to 50–110 HP TB/RK/RN tractors—so our sales team matches the right disc harrow, plough, planter, boom sprayer, and 7CX trailer to your tractor.',
   },
   {
     question: 'Can you deliver equipment directly to my lands or cattle post?',
     answer:
-      'Yes. We coordinate delivery across all 10 districts in Botswana and conduct equipment handover, 3-point linkage setup, and operator orientation.',
+      'Yes. We coordinate delivery across all 10 districts in Botswana from our Mmamashia Main Warehouse and regional yards in Kang, Francistown, and Palapye, including operator orientation on handover.',
   },
   {
-    question: 'How do I get BWP pricing on catalog machines marked "Price on Request"?',
+    question: 'How do I receive an official BWP quotation from the sales team?',
     answer:
-      'Click "Request Quote" on any machine or message us directly on WhatsApp (+267 74 448 655) or email Adminbw@ryagri.com. Our Mmamashia team will issue a live Botswana Pula (BWP) quotation or formal pro-forma invoice tailored to your selected model variant.',
+      'Submit a quotation enquiry on our website (choosing either a specific sales team member or the general quotation desk). Your enquiry goes straight to our portal, and a sales consultant will send your official BWP quotation to your email or WhatsApp.',
   },
 ];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Send,
   CheckCircle2,
@@ -6,31 +6,35 @@ import {
   Phone,
   MapPin,
   MessageCircle,
-  Printer,
   Calendar,
   ShieldCheck,
   Mail,
   Facebook,
   Globe,
+  UserCheck,
 } from 'lucide-react';
 import { INVENTORY_ITEMS, BOTSWANA_DISTRICTS } from '../data/inventory';
-import type { InquiryFormData, MachineryItem } from '../types';
+import type { InquiryFormData, MachineryItem, SalesRepPublic } from '../types';
 import { RY_AGRI_CONTACT, buildWhatsAppUrl } from '../utils/contact';
 import { formatMachineryPrice, isStudioCutout } from '../utils/media';
 import { submitInquiry } from '../services/api';
 
 interface ContactInquirySectionProps {
   inventory?: MachineryItem[];
+  salesTeam?: SalesRepPublic[];
+  selectedSalesRepId: string;
+  onSelectSalesRepId: (id: string) => void;
   selectedMachine: MachineryItem | null;
   onClearSelectedMachine: () => void;
-  prefilledNotes?: string;
 }
 
 export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
   inventory = INVENTORY_ITEMS,
+  salesTeam = [],
+  selectedSalesRepId,
+  onSelectSalesRepId,
   selectedMachine,
   onClearSelectedMachine,
-  prefilledNotes = '',
 }) => {
   const [formData, setFormData] = useState<InquiryFormData>({
     fullName: '',
@@ -40,8 +44,10 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
     farmingType: 'Commercial Arable',
     machineryId: selectedMachine?.id || '',
     machineryName: selectedMachine?.name || '',
+    preferredSalesId: selectedSalesRepId || '',
+    preferredSalesName: '',
     inquiryType: 'Instant Price Quote',
-    notes: prefilledNotes,
+    notes: '',
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -49,12 +55,13 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
   const [submittedQuote, setSubmittedQuote] = useState<{
     referenceId: string;
     date: string;
+    assignedTo: string;
+    salesRep?: SalesRepPublic;
     item: MachineryItem | undefined;
     data: InquiryFormData;
   } | null>(null);
 
-  // Sync selected machine if changed from external clicks
-  React.useEffect(() => {
+  useEffect(() => {
     if (selectedMachine) {
       setFormData((prev) => ({
         ...prev,
@@ -64,22 +71,27 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
     }
   }, [selectedMachine]);
 
-  React.useEffect(() => {
-    if (prefilledNotes) {
-      setFormData((prev) => ({
-        ...prev,
-        notes: prefilledNotes,
-        inquiryType: 'Pro-Forma Invoice (Bank / CEDA / NDB)',
-      }));
-    }
-  }, [prefilledNotes]);
+  useEffect(() => {
+    const matchedRep = salesTeam.find((rep) => rep.id === selectedSalesRepId);
+    setFormData((prev) => ({
+      ...prev,
+      preferredSalesId: matchedRep ? matchedRep.id : '',
+      preferredSalesName: matchedRep ? matchedRep.displayName : '',
+    }));
+  }, [selectedSalesRepId, salesTeam]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await submitInquiry(formData);
+      const matchedRep = salesTeam.find((rep) => rep.id === selectedSalesRepId);
+      const payload: InquiryFormData = {
+        ...formData,
+        preferredSalesId: matchedRep ? matchedRep.id : '',
+        preferredSalesName: matchedRep ? matchedRep.displayName : '',
+      };
+      const result = await submitInquiry(payload);
       const matched = inventory.find((it) => it.id === formData.machineryId);
       setSubmittedQuote({
         referenceId: result.referenceId,
@@ -88,8 +100,12 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
           month: 'short',
           year: 'numeric',
         }),
+        assignedTo:
+          result.assignedTo ||
+          (matchedRep ? `${matchedRep.displayName} (${matchedRep.branch})` : 'General Quotation Desk'),
+        salesRep: matchedRep,
         item: matched,
-        data: { ...formData },
+        data: payload,
       });
     } catch (error) {
       setSubmitError(
@@ -105,20 +121,25 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
     return formatMachineryPrice(item, 'Price Upon Specification');
   };
 
+  const selectedRepObj = salesTeam.find((rep) => rep.id === selectedSalesRepId);
+
   return (
-    <section id="contact" className="scroll-mt-28 py-16 sm:py-24 bg-[#0a0b0f] border-t border-[#1f2330] relative">
+    <section
+      id="contact"
+      className="scroll-mt-28 py-16 sm:py-24 bg-[#0a0b0f] border-t border-[#1f2330] relative"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#241111] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider">
             <FileText className="w-3.5 h-3.5" />
-            Direct Dealership Inquiries &amp; Quotations
+            Direct Dealership Enquiries &amp; Quotations
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
             REQUEST OFFICIAL QUOTE OR PRO-FORMA INVOICE
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Get an official quotation tailored for cash purchases or customers funded by CEDA, NDB, and commercial banks. Nationwide field demonstrations available.
+            Submit your enquiry directly to a sales consultant or our General Quotation Desk. Our team will prepare your official BWP quotation and deliver it to your email or WhatsApp. Cash buyers as well as customers funded by CEDA, NDB, and commercial banks are welcome.
           </p>
         </div>
 
@@ -151,7 +172,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-white block">Mmamashia Showroom &amp; Heavy Yard:</span>
+                    <span className="font-bold text-white block">Mmamashia Main Warehouse &amp; Head Office:</span>
                     <span className="text-gray-300">{RY_AGRI_CONTACT.address}</span>
                   </div>
                 </div>
@@ -159,8 +180,8 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-white block">Pandamatenga Commercial Hub:</span>
-                    <span className="text-gray-300">Plot 14, Commercial Farms Depot, Chobe District</span>
+                    <span className="font-bold text-white block">Regional Inventory Locations:</span>
+                    <span className="text-gray-300">Kang, Botswana &middot; Francistown, Botswana &middot; Palapye, Botswana</span>
                   </div>
                 </div>
 
@@ -168,7 +189,10 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   <Phone className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold text-white block">Direct Office &amp; WhatsApp Sales:</span>
-                    <a href={RY_AGRI_CONTACT.phoneHref} className="text-red-400 font-semibold hover:underline tabular-nums">
+                    <a
+                      href={RY_AGRI_CONTACT.phoneHref}
+                      className="text-red-400 font-semibold hover:underline tabular-nums"
+                    >
                       {RY_AGRI_CONTACT.phoneDisplay}
                     </a>
                     <span className="text-gray-300 block tabular-nums">
@@ -189,7 +213,10 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   <Mail className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold text-white block">Email &amp; Online Channels:</span>
-                    <a href={RY_AGRI_CONTACT.emailHref} className="text-gray-200 hover:text-white hover:underline block">
+                    <a
+                      href={RY_AGRI_CONTACT.emailHref}
+                      className="text-gray-200 hover:text-white hover:underline block"
+                    >
                       {RY_AGRI_CONTACT.email}
                     </a>
                     <div className="flex items-center gap-3 mt-1">
@@ -231,7 +258,9 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   <span className="text-xs font-bold text-emerald-300 block">
                     Chat on WhatsApp ({RY_AGRI_CONTACT.whatsappDisplay})
                   </span>
-                  <span className="text-[11px] text-gray-300">Direct inquiries for tractors, spares &amp; implements.</span>
+                  <span className="text-[11px] text-gray-300">
+                    Direct inquiries for tractors, spares &amp; implements.
+                  </span>
                 </div>
                 <a
                   href={buildWhatsAppUrl('Hello RY AGRI Botswana, I am inquiring about farming machinery.')}
@@ -249,12 +278,12 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
             <div className="bg-[#12141c] border border-[#262b3a] rounded-2xl p-6 space-y-3 text-xs text-gray-300">
               <div className="flex items-center gap-2 text-white font-bold">
                 <ShieldCheck className="w-4 h-4 text-red-500" />
-                <span>Dealership Documentation &amp; Delivery Promise</span>
+                <span>Quotation Delivery &amp; Handover Promise</span>
               </div>
               <ul className="space-y-2 text-gray-300 text-[11px] list-disc list-inside">
-                <li>Official pro-forma invoices prepared within 24 hours for cash, bank, CEDA, and NDB-funded buyers.</li>
-                <li>Free operator calibration and safety handover on your farm.</li>
-                <li>Zero import duties / VAT exemption processing support for registered farmers.</li>
+                <li>Your enquiry is logged immediately for our sales staff to prepare and send your quotation via Email or WhatsApp.</li>
+                <li>Official BWP pro-forma invoices prepared for cash buyers as well as CEDA, NDB, and bank-funded customers.</li>
+                <li>Free operator calibration and safety handover on delivery.</li>
               </ul>
             </div>
           </div>
@@ -262,107 +291,91 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
           {/* Form Column */}
           <div className="lg:col-span-7 bg-[#12141c] border border-[#262b3a] rounded-2xl p-6 sm:p-8 shadow-2xl">
             {submittedQuote ? (
-              /* Success Pro-Forma Screen */
+              /* Confirmation View (No Printing) */
               <div className="space-y-6 animate-in fade-in">
-                <div className="bg-[#151926] border border-emerald-800/60 rounded-xl p-5 text-center space-y-2">
+                <div className="bg-[#151926] border border-emerald-800/60 rounded-xl p-6 text-center space-y-2">
                   <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-                  <h3 className="text-xl font-bold text-white">Quotation Generated Successfully</h3>
-                  <p className="text-xs text-gray-300">
-                    Your reference ID is <strong className="text-red-400 font-mono">{submittedQuote.referenceId}</strong>.
-                    An official pro-forma copy has been queued for dispatch to <strong>{submittedQuote.data.email || submittedQuote.data.phone}</strong>.
+                  <h3 className="text-xl font-bold text-white">Quotation Enquiry Submitted</h3>
+                  <p className="text-xs text-gray-300 max-w-lg mx-auto">
+                    Reference ID: <strong className="text-red-400 font-mono">{submittedQuote.referenceId}</strong>.
+                    Your request has been sent to our dealership portal ({submittedQuote.assignedTo}). A sales consultant will prepare your official BWP quotation and send it to{' '}
+                    <strong className="text-white">{submittedQuote.data.email}</strong> or via WhatsApp at{' '}
+                    <strong className="text-white">{submittedQuote.data.phone}</strong>.
                   </p>
                 </div>
 
-                {/* Printable Pro-Forma Summary Slip */}
-                <div className="bg-[#0b0c10] border border-[#252a3a] rounded-xl p-5 space-y-4 text-xs font-mono">
-                  <div className="flex items-center justify-between border-b border-[#222634] pb-3 font-sans">
-                    <div className="flex items-center gap-2.5">
-                      <img
-                        src={RY_AGRI_CONTACT.logoUrl}
-                        alt="RY AGRI Botswana"
-                        className="h-8 w-auto rounded-full bg-white p-0.5"
-                      />
-                      <div>
-                        <span className="font-extrabold text-white text-base">RY AGRI BOTSWANA</span>
-                        <span className="text-[10px] text-gray-400 block">
-                          {RY_AGRI_CONTACT.address} &middot; {RY_AGRI_CONTACT.whatsappDisplay}
-                        </span>
-                      </div>
+                <div className="bg-[#0b0c10] border border-[#252a3a] rounded-xl p-5 space-y-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222634] pb-3">
+                    <div>
+                      <span className="text-[11px] text-gray-400 block">Enquiry Summary</span>
+                      <span className="font-bold text-white text-sm">
+                        {submittedQuote.data.fullName}
+                      </span>
                     </div>
-                    <div className="text-right text-[11px]">
-                      <span className="text-gray-400">Date: {submittedQuote.date}</span>
-                      <span className="text-red-400 font-bold block">Ref: {submittedQuote.referenceId}</span>
+                    <div className="text-right">
+                      <span className="text-gray-400 text-[11px] block">{submittedQuote.date}</span>
+                      <span className="text-red-400 font-mono font-bold">{submittedQuote.referenceId}</span>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-[11px] font-sans">
+                  <div className="grid sm:grid-cols-2 gap-3 text-[11px]">
                     <div>
-                      <span className="text-gray-400 block">Prepared For:</span>
-                      <span className="text-white font-semibold">{submittedQuote.data.fullName}</span>
-                      <span className="text-gray-300 block">{submittedQuote.data.phone}</span>
-                      <span className="text-gray-400 block">{submittedQuote.data.district}</span>
+                      <span className="text-gray-400 block">Email for Quotation:</span>
+                      <span className="text-white font-semibold">{submittedQuote.data.email}</span>
                     </div>
                     <div>
-                      <span className="text-gray-400 block">Farming Profile:</span>
-                      <span className="text-white font-semibold">{submittedQuote.data.farmingType}</span>
-                      <span className="text-emerald-400 block">{submittedQuote.data.inquiryType}</span>
+                      <span className="text-gray-400 block">Phone / WhatsApp:</span>
+                      <span className="text-white font-semibold tabular-nums">{submittedQuote.data.phone}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Assigned To:</span>
+                      <span className="text-emerald-400 font-semibold">{submittedQuote.assignedTo}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Requested Equipment:</span>
+                      <span className="text-white font-semibold">
+                        {submittedQuote.item
+                          ? `${submittedQuote.item.name} (${submittedQuote.item.model})`
+                          : 'General Machinery / Implements Enquiry'}
+                      </span>
                     </div>
                   </div>
 
-                  {submittedQuote.item ? (
-                    <div className="border-t border-b border-[#222634] py-3 space-y-1 font-sans">
-                      <div className="flex justify-between text-xs font-bold text-white">
-                        <span>{submittedQuote.item.name} ({submittedQuote.item.model})</span>
-                        <span>{formatPula(submittedQuote.item)}</span>
-                      </div>
-                      <div className="text-[11px] text-gray-400 flex justify-between">
-                        <span>Condition: {submittedQuote.item.condition} &middot; Warranty: {submittedQuote.item.specs.warranty}</span>
-                        <span>VAT Inclusive (0% Agri / 14%)</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="border-t border-b border-[#222634] py-3 font-sans text-gray-300">
-                      General machinery and implement package inquiry.
-                    </div>
-                  )}
-
-                  {submittedQuote.data.notes && (
-                    <div className="text-[11px] font-sans text-gray-400 bg-[#141724] p-3 rounded-lg">
-                      <span className="font-bold text-gray-300 block mb-0.5">Notes / Financing specifications:</span>
-                      {submittedQuote.data.notes}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2 font-sans">
-                    <button
-                      onClick={() => window.print()}
-                      className="px-4 py-2 rounded-lg bg-[#1c202e] hover:bg-[#272d40] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Print Pro-Forma Summary</span>
-                    </button>
-
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#222634]">
                     <a
-                      href={buildWhatsAppUrl(
-                        `Hello RY AGRI Botswana, my Quotation Ref is ${submittedQuote.referenceId} for ${submittedQuote.data.machineryName || 'Machinery'}. Please assist.`
-                      )}
+                      href={
+                        submittedQuote.salesRep?.whatsappUrl
+                          ? submittedQuote.salesRep.whatsappUrl
+                          : buildWhatsAppUrl(
+                              `Hello RY AGRI Botswana, I submitted quotation enquiry ${submittedQuote.referenceId} (${submittedQuote.data.machineryName || 'Machinery'}).`
+                            )
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"
+                      className="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>Send to Sales on WhatsApp</span>
+                      <MessageCircle className="w-4 h-4" />
+                      <span>
+                        {submittedQuote.salesRep
+                          ? `Follow Up with ${submittedQuote.salesRep.displayName} on WhatsApp`
+                          : 'Follow Up on WhatsApp'}
+                      </span>
                     </a>
-                  </div>
-                </div>
 
-                <div className="text-center pt-2">
-                  <button
-                    onClick={() => setSubmittedQuote(null)}
-                    className="text-xs text-red-400 hover:underline cursor-pointer"
-                  >
-                    &larr; Submit Another Inquiry
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubmittedQuote(null);
+                        setFormData((prev) => ({
+                          ...prev,
+                          notes: '',
+                        }));
+                      }}
+                      className="px-4 py-2.5 rounded-lg bg-[#1a1e2a] hover:bg-[#242a3a] text-gray-200 text-xs font-semibold cursor-pointer"
+                    >
+                      Submit Another Enquiry
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -373,6 +386,32 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                     {submitError}
                   </div>
                 )}
+
+                {/* Preferred Sales Rep Routing */}
+                <div>
+                  <label className="block text-xs font-bold text-gray-300 mb-1 flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-red-400" />
+                    <span>Send Enquiry To (Sales Person or General Desk)</span>
+                  </label>
+                  <select
+                    value={selectedSalesRepId}
+                    onChange={(e) => onSelectSalesRepId(e.target.value)}
+                    className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500"
+                  >
+                    <option value="">General Dealership Quotation Desk (All Sales Staff)</option>
+                    {salesTeam.map((rep) => (
+                      <option key={rep.id} value={rep.id}>
+                        {rep.displayName} — {rep.title} ({rep.branch})
+                      </option>
+                    ))}
+                  </select>
+                  {selectedRepObj && (
+                    <p className="text-[11px] text-emerald-400 mt-1">
+                      Routed directly to {selectedRepObj.displayName} ({selectedRepObj.branch}).
+                    </p>
+                  )}
+                </div>
+
                 {/* Equipment Selected Banner */}
                 {selectedMachine ? (
                   <div className="p-3.5 rounded-xl bg-[#1b1e2a] border border-red-700/60 flex items-center justify-between gap-3">
@@ -442,7 +481,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 {/* Inquiry Type */}
                 <div>
                   <label className="block text-xs font-bold text-gray-300 mb-1">
-                    Purpose of Inquiry
+                    Purpose of Enquiry
                   </label>
                   <div className="grid sm:grid-cols-2 gap-2 text-xs">
                     {[
@@ -454,7 +493,12 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                       <button
                         type="button"
                         key={type}
-                        onClick={() => setFormData({ ...formData, inquiryType: type as any })}
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            inquiryType: type as InquiryFormData['inquiryType'],
+                          })
+                        }
                         className={`p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
                           formData.inquiryType === type
                             ? 'bg-red-950/50 border-red-500 text-white font-bold'
@@ -502,10 +546,11 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-gray-300 mb-1">
-                      Email Address (Optional)
+                      Email Address (for quotation) *
                     </label>
                     <input
                       type="email"
+                      required
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="e.g. farmer@gmail.com"
@@ -523,7 +568,9 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                       className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500"
                     >
                       {BOTSWANA_DISTRICTS.map((dist, i) => (
-                        <option key={i} value={dist}>{dist}</option>
+                        <option key={i} value={dist}>
+                          {dist}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -536,7 +583,12 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   </label>
                   <select
                     value={formData.farmingType}
-                    onChange={(e) => setFormData({ ...formData, farmingType: e.target.value as any })}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        farmingType: e.target.value as InquiryFormData['farmingType'],
+                      })
+                    }
                     className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500"
                   >
                     <option value="Commercial Arable">Commercial Arable (Sorghum, Maize, Sunflower, Soybeans)</option>
@@ -556,7 +608,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                     rows={3}
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Provide any details such as total hectare acreage, soil condition, or required implements to bundle..."
+                    placeholder="Provide any details such as preferred delivery warehouse (Mmamashia, Kang, Francistown, Palapye), funding source (Cash, CEDA, NDB, Bank), or implements to bundle..."
                     className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500 resize-none"
                   />
                 </div>
@@ -568,9 +620,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-sm tracking-wide shadow-lg shadow-red-950/60 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                 >
                   <Send className="w-4 h-4" />
-                  <span>
-                    {submitting ? 'Submitting Quotation...' : 'Submit Inquiry & Generate Pro-Forma'}
-                  </span>
+                  <span>{submitting ? 'Sending Enquiry...' : 'Submit Quotation Enquiry'}</span>
                 </button>
               </form>
             )}

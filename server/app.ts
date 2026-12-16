@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
-import type { PortalUserPublic } from '../src/types/index.ts';
+import type { PortalUserPublic, SentQuoteRecord } from '../src/types/index.ts';
 import {
   LoginRateLimiter,
   constantTimeMatch,
@@ -14,8 +14,9 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './auth.ts';
+import { isSmtpConfigured, sendQuotationEmail } from './mailer.ts';
 import { PortalStore } from './store.ts';
-import { saveUploadedImage } from './uploads.ts';
+import { saveUploadedImage, saveUploadedQuoteFile } from './uploads.ts';
 
 interface AuthenticatedRequest extends Request {
   portalUser?: PortalUserPublic;
@@ -128,8 +129,16 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   const ipLoginLimiter = new LoginRateLimiter(20, 15 * 60 * 1000);
   const router = express.Router();
 
-  router.use('/uploads', express.static(uploadDir, { maxAge: '7d' }));
-  router.use(express.json({ limit: '12mb' }));
+  router.use(
+    '/uploads',
+    express.static(uploadDir, {
+      maxAge: '7d',
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      },
+    })
+  );
+  router.use(express.json({ limit: '16mb' }));
 
   const getClientIp = (req: Request): string => {
     const forwarded = req.headers['x-forwarded-for'];
@@ -159,7 +168,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
           username: normalizeUsername(envAdminUser),
           displayName: 'Dealership Admin',
           role: 'admin',
-          branch: 'Mmamashia HQ',
+          branch: 'Mmamashia Main Warehouse',
           active: true,
           createdAt: new Date(0).toISOString(),
           updatedAt: new Date(0).toISOString(),
@@ -196,11 +205,14 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   // --- Public Catalog & Customer Submissions ---
   router.get('/catalog', async (_req: Request, res: Response) => {
     try {
-      const [inventory, branches] = await Promise.all([
+      const [inventory, branches, salesTeam, siteSettings, reviews] = await Promise.all([
         store.getInventory(),
         store.getBranches(),
+        store.listPublicSalesTeam(),
+        store.getSiteSettings(),
+        store.listReviews(),
       ]);
-      res.json({ inventory, branches });
+      res.json({ inventory, branches, salesTeam, siteSettings, reviews });
     } catch (error) {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Unable to load catalog.',
@@ -215,6 +227,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
         ok: true,
         referenceId: created.referenceId,
         createdAt: created.createdAt,
+        assignedTo: created.assignedTo || '',
       });
     } catch (error) {
       res.status(400).json({
@@ -238,6 +251,17 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   });
 
+  router.post('/reviews', async (req: Request, res: Response) => {
+    try {
+      const review = await store.createReview(req.body || {});
+      res.status(201).json({ ok: true, review });
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : 'Unable to submit review.',
+      });
+    }
+  });
+
   // --- Portal Authentication (Registered Users Only) ---
   router.get('/auth/status', async (_req: Request, res: Response) => {
     try {
@@ -251,6 +275,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
         loginOnly: true,
         portalConfigured: envAdminConfigured || hasUsers,
         authMode,
+        smtpConfigured: isSmtpConfigured(),
       });
     } catch (error) {
       res.status(500).json({
@@ -308,7 +333,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
           username: normalizeUsername(envAdminUser),
           displayName: 'Dealership Admin',
           role: 'admin',
-          branch: 'Mmamashia HQ',
+          branch: 'Mmamashia Main Warehouse',
           active: true,
           createdAt: new Date(0).toISOString(),
           updatedAt: new Date(0).toISOString(),
@@ -381,7 +406,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
         store.listInquiries(),
         store.listServiceRequests(),
       ]);
-      res.json({ inquiries, serviceRequests });
+      res.json({ inquiries, serviceRequests, smtpConfigured: isSmtpConfigured() });
     } catch (error) {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Unable to fetch customer requests.',
@@ -399,6 +424,84 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
       });
     }
   });
+
+  router.post(
+    '/portal/inquiries/:id/send-quote',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const inquiryId = String(req.params.id);
+        const existing = await store.findInquiryById(inquiryId);
+        if (!existing) {
+          res.status(404).json({ error: 'Customer inquiry not found.' });
+          return;
+        }
+
+        const deliveryMethod = req.body?.deliveryMethod === 'whatsapp' ? 'whatsapp' : 'email';
+        const recipientEmail = String(req.body?.recipientEmail || existing.email || '').trim();
+        const fileData = String(req.body?.fileData || '');
+        const originalFileName = String(req.body?.fileName || 'RY-AGRI-Quotation.pdf');
+        const subject = String(req.body?.subject || '').trim();
+        const message = String(req.body?.message || '').trim();
+
+        if (deliveryMethod === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+          res.status(400).json({
+            error: 'A valid customer email address is required to email the quotation.',
+          });
+          return;
+        }
+
+        const savedQuote = await saveUploadedQuoteFile(uploadDir, fileData, originalFileName);
+
+        let emailSent = false;
+        let deliveryNote =
+          'Quotation file uploaded and attached to the customer record for WhatsApp dispatch.';
+
+        if (deliveryMethod === 'email') {
+          const emailResult = await sendQuotationEmail({
+            to: recipientEmail,
+            customerName: existing.fullName,
+            referenceId: existing.referenceId,
+            machineryName: existing.machineryName,
+            subject: subject || undefined,
+            message: message || undefined,
+            attachmentFileName: savedQuote.fileName,
+            attachmentContentType: savedQuote.contentType,
+            attachmentBuffer: savedQuote.buffer,
+          });
+          emailSent = emailResult.sent;
+          deliveryNote = emailResult.note;
+        }
+
+        const quoteRecord: SentQuoteRecord = {
+          id: crypto.randomUUID(),
+          fileName: savedQuote.fileName,
+          fileUrl: savedQuote.publicUrl,
+          sentVia: deliveryMethod,
+          recipientEmail: deliveryMethod === 'email' ? recipientEmail : undefined,
+          subject: subject || undefined,
+          message: message || undefined,
+          emailSent,
+          deliveryNote,
+          sentBy: req.portalUser?.displayName || req.portalUser?.username || 'Dealership Staff',
+          sentAt: new Date().toISOString(),
+        };
+
+        const updatedInquiry = await store.addSentQuoteToInquiry(inquiryId, quoteRecord);
+        res.status(201).json({
+          ok: true,
+          emailSent,
+          deliveryNote,
+          quoteRecord,
+          inquiry: updatedInquiry,
+        });
+      } catch (error) {
+        res.status(400).json({
+          error: error instanceof Error ? error.message : 'Unable to process quotation dispatch.',
+        });
+      }
+    }
+  );
 
   router.patch(
     '/portal/service-requests/:id',
@@ -427,6 +530,26 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
       });
     }
   });
+
+  // Site Settings / Header Background (Admin only)
+  router.put(
+    '/portal/site-settings',
+    requireAuth,
+    requireAdmin,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const siteSettings = await store.updateSiteSettings(
+          req.body || {},
+          req.portalUser!.username
+        );
+        res.json({ siteSettings });
+      } catch (error) {
+        res.status(400).json({
+          error: error instanceof Error ? error.message : 'Unable to update website settings.',
+        });
+      }
+    }
+  );
 
   router.post('/portal/inventory', requireAuth, async (req: Request, res: Response) => {
     try {
@@ -507,14 +630,30 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     requireAdmin,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
-        const { username, displayName, password, role, branch } = req.body || {};
+        const {
+          username,
+          displayName,
+          password,
+          role,
+          branch,
+          title,
+          photoUrl,
+          whatsapp,
+          whatsappLink,
+          showOnWebsite,
+        } = req.body || {};
         const user = await store.createUser(
           {
             username: String(username || ''),
             displayName: String(displayName || ''),
             password: String(password || ''),
             role: isAdminRole(role) ? 'admin' : 'staff',
-            branch: String(branch || 'Mmamashia HQ'),
+            branch: String(branch || 'Mmamashia Main Warehouse'),
+            title: title !== undefined ? String(title) : undefined,
+            photoUrl: photoUrl !== undefined ? String(photoUrl) : undefined,
+            whatsapp: whatsapp !== undefined ? String(whatsapp) : undefined,
+            whatsappLink: whatsappLink !== undefined ? String(whatsappLink) : undefined,
+            showOnWebsite: typeof showOnWebsite === 'boolean' ? showOnWebsite : false,
           },
           req.portalUser!.username
         );
@@ -558,6 +697,22 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
       } catch (error) {
         res.status(400).json({
           error: error instanceof Error ? error.message : 'Unable to delete staff account.',
+        });
+      }
+    }
+  );
+
+  router.delete(
+    '/portal/reviews/:id',
+    requireAuth,
+    requireAdmin,
+    async (req: Request, res: Response) => {
+      try {
+        await store.deleteReview(String(req.params.id));
+        res.json({ ok: true });
+      } catch (error) {
+        res.status(400).json({
+          error: error instanceof Error ? error.message : 'Unable to delete customer review.',
         });
       }
     }

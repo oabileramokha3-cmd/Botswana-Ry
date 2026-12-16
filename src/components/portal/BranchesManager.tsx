@@ -55,7 +55,7 @@ export const BranchesManager: React.FC<BranchesManagerProps> = ({
             </div>
             {branch.isHQ && (
               <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
-                HQ
+                Main Warehouse
               </span>
             )}
           </div>
@@ -78,7 +78,8 @@ export const BranchesManager: React.FC<BranchesManagerProps> = ({
                   type="text"
                   value={branch.phone}
                   onChange={(e) => updateField(idx, 'phone', e.target.value)}
-                  className="w-full bg-[#171a25] border border-[#2d3345] rounded-lg px-3 py-2 text-white tabular-nums focus:outline-none focus:border-red-500"
+                  placeholder="Add number manually (e.g. +267 ...)"
+                  className="w-full bg-[#171a25] border border-[#2d3345] rounded-lg px-3 py-2 text-white tabular-nums placeholder-gray-500 focus:outline-none focus:border-red-500"
                 />
               </div>
               <div>
@@ -87,7 +88,8 @@ export const BranchesManager: React.FC<BranchesManagerProps> = ({
                   type="text"
                   value={branch.whatsapp}
                   onChange={(e) => updateField(idx, 'whatsapp', e.target.value)}
-                  className="w-full bg-[#171a25] border border-[#2d3345] rounded-lg px-3 py-2 text-white tabular-nums focus:outline-none focus:border-red-500"
+                  placeholder="Add WhatsApp manually (e.g. +267 ...)"
+                  className="w-full bg-[#171a25] border border-[#2d3345] rounded-lg px-3 py-2 text-white tabular-nums placeholder-gray-500 focus:outline-none focus:border-red-500"
                 />
               </div>
             </div>

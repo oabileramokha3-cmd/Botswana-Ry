@@ -4,7 +4,6 @@ import {
   ShieldCheck,
   FileText,
   CheckCircle2,
-  Printer,
   Scale,
   ExternalLink,
 } from 'lucide-react';
@@ -113,10 +112,6 @@ export const MachineryDetailModal: React.FC<MachineryDetailModalProps> = ({
     ),
   ];
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
@@ -147,14 +142,6 @@ export const MachineryDetailModal: React.FC<MachineryDetailModalProps> = ({
               <span>PDF Catalog</span>
               <ExternalLink className="w-3.5 h-3.5 text-red-400" />
             </a>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="p-2 text-gray-400 hover:text-white hover:bg-[#1f2332] rounded-lg transition-colors cursor-pointer"
-              title="Print Specification Sheet"
-            >
-              <Printer className="w-4 h-4" />
-            </button>
             <button
               type="button"
               onClick={onClose}
