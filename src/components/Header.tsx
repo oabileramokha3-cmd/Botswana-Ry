@@ -144,7 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => handleNavClick('finance')}
             className="hover:text-white transition-colors cursor-pointer py-1 relative hover:after:w-full after:w-0 after:h-0.5 after:bg-red-600 after:absolute after:bottom-0 after:left-0 after:transition-all whitespace-nowrap shrink-0"
           >
-            CEDA / NDB Finance
+            Buyer Financing
           </button>
 
           <button
@@ -268,7 +268,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => handleNavClick('finance')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-[#1a1d26] flex items-center justify-between"
             >
-              <span>CEDA / NDB Agricultural Finance</span>
+              <span>Buyer Financing &amp; Pro-Formas</span>
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button

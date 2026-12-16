@@ -4,12 +4,12 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index?__route=$1"
+      "source": "/api/((?!portal$|index$).*)",
+      "destination": "/api/portal?__route=$1"
     },
     {
       "source": "/uploads/(.*)",
-      "destination": "/api/index?__route=uploads/$1"
+      "destination": "/api/portal?__route=uploads/$1"
     },
     {
       "source": "/((?!api/|uploads/|assets/|favicon\\.ico).*)",

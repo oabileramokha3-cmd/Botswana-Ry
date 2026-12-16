@@ -45,7 +45,7 @@ export const Testimonials: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white text-sm">{rev.author}</span>
                   <span className="text-[10px] bg-red-950 text-red-300 border border-red-800/80 px-2 py-0.5 rounded font-medium">
-                    Verified Owner
+                    Verified Customer
                   </span>
                 </div>
                 <div className="flex items-center gap-1 text-[11px] text-gray-400">

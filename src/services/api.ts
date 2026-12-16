@@ -19,10 +19,14 @@ export interface PortalSession {
 async function parseJsonResponse<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const fallbackMessage =
+      res.status === 404
+        ? 'Portal API endpoint not found (404). Ensure the /api serverless functions and vercel.json are deployed.'
+        : `Request failed (${res.status})`;
     const message =
       typeof (data as { error?: unknown }).error === 'string'
         ? (data as { error: string }).error
-        : `Request failed (${res.status})`;
+        : fallbackMessage;
     throw new Error(message);
   }
   return data as T;
@@ -70,6 +74,7 @@ export async function submitServiceRequest(
 export async function fetchAuthStatus(): Promise<{
   loginOnly: boolean;
   portalConfigured: boolean;
+  authMode?: 'environment' | 'database' | 'unconfigured';
 }> {
   const res = await fetch('/api/auth/status');
   return parseJsonResponse(res);
@@ -182,7 +187,7 @@ export async function deleteMachineryItem(token: string, id: string): Promise<{ 
   return parseJsonResponse(res);
 }
 
-// --- Branches (Owner) ---
+// --- Branches (Admin) ---
 export async function updateBranchItem(
   token: string,
   index: number,
@@ -196,7 +201,7 @@ export async function updateBranchItem(
   return parseJsonResponse(res);
 }
 
-// --- Staff Management (Owner) ---
+// --- Staff Management (Admin) ---
 export async function fetchStaffAccounts(
   token: string
 ): Promise<{ users: PortalUserPublic[] }> {

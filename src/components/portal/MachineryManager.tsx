@@ -260,7 +260,7 @@ export const MachineryManager: React.FC<MachineryManagerProps> = ({
   };
 
   const handleDelete = async (item: MachineryItem) => {
-    if (role !== 'owner') return;
+    if (role !== 'admin' && role !== 'owner') return;
     setSaving(true);
     try {
       await deleteMachineryItem(token, item.id);
@@ -358,7 +358,7 @@ export const MachineryManager: React.FC<MachineryManagerProps> = ({
                   <Pencil className="w-3.5 h-3.5 text-red-400" />
                   <span>Edit &amp; Pictures</span>
                 </button>
-                {role === 'owner' && (
+                {(role === 'admin' || role === 'owner') && (
                   <button
                     type="button"
                     disabled={saving}

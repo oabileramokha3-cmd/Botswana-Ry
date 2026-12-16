@@ -81,7 +81,8 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
       setUsername('');
       setDisplayName('');
       setPassword('');
-      onToast(`Created ${user.role} account for ${user.displayName} (@${user.username}).`);
+      const label = user.role === 'owner' ? 'admin' : user.role;
+      onToast(`Created ${label} account for ${user.displayName} (@${user.username}).`);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Unable to create account.');
     } finally {
@@ -109,7 +110,8 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
     try {
       const { user } = await updateStaffAccount(token, target.id, { role: nextRole });
       onUsersUpdated(users.map((u) => (u.id === user.id ? user : u)));
-      onToast(`Updated role for ${user.displayName} to ${user.role}.`);
+      const label = user.role === 'owner' ? 'admin' : user.role;
+      onToast(`Updated role for ${user.displayName} to ${label}.`);
     } catch (error) {
       onToast(error instanceof Error ? error.message : 'Failed to update role.');
     } finally {
@@ -156,10 +158,10 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
         <div className="border-b border-[#222736] pb-3">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-red-400" />
-            <span>Create Staff or Co-Owner Account</span>
+            <span>Create Staff or Co-Admin Account</span>
           </h3>
           <p className="text-[11px] text-gray-400 mt-0.5">
-            Staff can manage customer requests, update tractor photos, and edit machinery inventory. Only owners can manage staff passwords and depots.
+            Staff can manage customer requests, update tractor photos, and edit machinery inventory. Only admins can manage staff passwords and depots.
           </p>
         </div>
 
@@ -203,7 +205,7 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
                 className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-red-500"
               >
                 <option value="staff">Staff (Sales / Parts)</option>
-                <option value="owner">Owner (Full Admin)</option>
+                <option value="admin">Admin (Full Access)</option>
               </select>
             </div>
             <div>
@@ -275,7 +277,7 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Shield className="w-4 h-4 text-red-400" />
-              <span>Dealership Staff &amp; Owner Accounts ({users.length})</span>
+              <span>Dealership Staff &amp; Admin Accounts ({users.length})</span>
             </h3>
             <p className="text-[11px] text-gray-400">
               All passwords are stored securely hashed and cannot be viewed in plain text. Reset any staff password anytime.
@@ -325,13 +327,13 @@ export const StaffManager: React.FC<StaffManagerProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       disabled={busy}
-                      value={u.role}
+                      value={u.role === 'owner' ? 'admin' : u.role}
                       onChange={(e) => handleRoleChange(u, e.target.value as PortalRole)}
                       aria-label={`Role for ${u.username}`}
                       className="bg-[#171a25] border border-[#2d3345] rounded-lg px-2.5 py-1.5 text-xs text-white"
                     >
                       <option value="staff">Staff</option>
-                      <option value="owner">Owner</option>
+                      <option value="admin">Admin</option>
                     </select>
 
                     <button

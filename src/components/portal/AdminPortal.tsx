@@ -49,6 +49,14 @@ interface AdminPortalProps {
 
 type PortalTab = 'requests' | 'machinery' | 'branches' | 'staff';
 
+function isAdminRole(role?: string): boolean {
+  return role === 'admin' || role === 'owner';
+}
+
+function formatRoleLabel(role?: string): string {
+  return isAdminRole(role) ? 'Admin' : 'Staff';
+}
+
 export const AdminPortal: React.FC<AdminPortalProps> = ({
   session,
   onSessionChange,
@@ -61,6 +69,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 }) => {
   const [authStatusLoading, setAuthStatusLoading] = useState(true);
   const [portalConfigured, setPortalConfigured] = useState(true);
+  const [authMode, setAuthMode] = useState<'environment' | 'database' | 'unconfigured' | null>(null);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
 
   // Auth form states
   const [username, setUsername] = useState('');
@@ -90,12 +100,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       .then((status) => {
         if (!active) return;
         setPortalConfigured(Boolean(status.portalConfigured));
+        setAuthMode(status.authMode ?? null);
+        setApiUnavailable(false);
         setAuthError(null);
       })
       .catch((error) => {
         if (!active) return;
+        setApiUnavailable(true);
         const msg = error instanceof Error ? error.message : 'Unable to reach portal API.';
-        setAuthError(`Portal backend unavailable (${msg}). Ensure /api routes are deployed.`);
+        setAuthError(`Portal backend unavailable (${msg}). Ensure /api routes and vercel.json are deployed.`);
       })
       .finally(() => {
         if (active) setAuthStatusLoading(false);
@@ -112,7 +125,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       setInquiries(reqData.inquiries);
       setServiceRequests(reqData.serviceRequests);
 
-      if (activeSession.user.role === 'owner') {
+      if (isAdminRole(activeSession.user.role)) {
         const staffData = await fetchStaffAccounts(activeSession.token);
         setStaffUsers(staffData.users);
       } else {
@@ -146,7 +159,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       const nextSession = await loginPortal({ username, password });
       setPassword('');
       onSessionChange(nextSession);
-      onToast(`Signed in as ${nextSession.user.displayName} (${nextSession.user.role}).`);
+      onToast(`Signed in as ${nextSession.user.displayName} (${formatRoleLabel(nextSession.user.role)}).`);
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Sign-in failed.');
     } finally {
@@ -206,7 +219,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 RY AGRI Botswana &middot; Management Console
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-white font-heading tracking-wide mt-1">
-                OWNER &amp; STAFF PORTAL
+                ADMIN &amp; STAFF PORTAL
               </h1>
               <p className="text-xs text-gray-400 mt-1">
                 Restricted access. Sign in with a registered dealership username and password to manage machinery, photos, customer quotes, and staff.
@@ -221,23 +234,35 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
             ) : (
               <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
-                {!portalConfigured && !authError && (
+                {!portalConfigured && !apiUnavailable && (
                   <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-200 leading-relaxed">
                     <div className="font-bold flex items-center gap-1.5 mb-1">
                       <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                      <span>Server Credentials Required</span>
+                      <span>Admin Credentials Not Configured</span>
                     </div>
                     <p>
                       Public self-registration is disabled. Configure{' '}
                       <code className="font-mono text-amber-100">PORTAL_ADMIN_USER</code> and{' '}
-                      <code className="font-mono text-amber-100">PORTAL_ADMIN_PASS</code> in server environment settings or register an owner account on the server CLI before signing in.
+                      <code className="font-mono text-amber-100">PORTAL_ADMIN_PASS</code> (without quotes) in your hosting Environment Variables and redeploy, or register an admin account via the server CLI.
                     </p>
                   </div>
                 )}
 
+                {apiUnavailable && !authError && (
+                  <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-200 leading-relaxed">
+                    The portal API routes (<code className="font-mono">/api/*</code>) did not respond. Redeploy with both the <code className="font-mono">api/</code> functions and <code className="font-mono">vercel.json</code> included.
+                  </div>
+                )}
+
                 {authError && (
-                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 font-semibold">
-                    {authError}
+                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 space-y-1">
+                    <div className="font-semibold">{authError}</div>
+                    {authMode === 'environment' && authError.toLowerCase().includes('invalid username') && (
+                      <div className="text-[11px] text-red-200/80">
+                        Verify <code className="font-mono">PORTAL_ADMIN_USER</code> and{' '}
+                        <code className="font-mono">PORTAL_ADMIN_PASS</code> in your deployment environment variables (ensure no extra quotes) and redeploy if recently changed.
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -315,7 +340,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     id: PortalTab;
     label: string;
     icon: React.ReactNode;
-    ownerOnly?: boolean;
+    adminOnly?: boolean;
     badge?: number;
   }[] = [
     {
@@ -333,18 +358,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       id: 'branches',
       label: 'Branches & Depots',
       icon: <MapPin className="w-4 h-4" />,
-      ownerOnly: true,
+      adminOnly: true,
     },
     {
       id: 'staff',
       label: 'Staff & Passwords',
       icon: <Users className="w-4 h-4" />,
-      ownerOnly: true,
+      adminOnly: true,
     },
   ];
 
   const visibleNavItems = navItems.filter(
-    (item) => !item.ownerOnly || session.user.role === 'owner'
+    (item) => !item.adminOnly || isAdminRole(session.user.role)
   );
 
   return (
@@ -362,7 +387,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div>
             <div className="text-xs font-black tracking-wide text-white">RY AGRI PORTAL</div>
             <div className="text-[10px] text-red-400 font-bold uppercase">
-              {session.user.displayName} ({session.user.role})
+              {session.user.displayName} ({formatRoleLabel(session.user.role)})
             </div>
           </div>
         </div>
@@ -395,7 +420,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="min-w-0">
               <div className="text-sm font-black tracking-tight text-white">RY AGRI PORTAL</div>
               <div className="text-[10px] text-red-400 font-bold uppercase tracking-wider truncate">
-                {session.user.role === 'owner' ? 'Owner Console' : 'Staff Console'}
+                {isAdminRole(session.user.role) ? 'Admin Console' : 'Staff Console'}
               </div>
             </div>
           </div>
@@ -445,7 +470,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </div>
           </div>
 
-          {session.user.id !== 'env-owner' && (
+          {session.user.id !== 'env-admin' && session.user.id !== 'env-owner' && (
             <button
               type="button"
               onClick={() => {
@@ -493,7 +518,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </h1>
             <p className="text-xs text-gray-400">
               {activeTab === 'requests' &&
-                'Follow up on farmer quotations, CEDA/NDB pro-formas, and mobile field service dispatches.'}
+                'Follow up on customer quotations, pro-forma invoices for bank, CEDA, and NDB-funded buyers, and mobile field service dispatches.'}
               {activeTab === 'machinery' &&
                 'Upload equipment photos, update BWP pricing, and manage tractor & implement stock.'}
               {activeTab === 'branches' &&
@@ -540,7 +565,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             />
           )}
 
-          {activeTab === 'branches' && session.user.role === 'owner' && (
+          {activeTab === 'branches' && isAdminRole(session.user.role) && (
             <BranchesManager
               token={session.token}
               branches={branches}
@@ -549,7 +574,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             />
           )}
 
-          {activeTab === 'staff' && session.user.role === 'owner' && (
+          {activeTab === 'staff' && isAdminRole(session.user.role) && (
             <StaffManager
               token={session.token}
               currentUserId={session.user.id}

@@ -16,22 +16,22 @@ async function withTempDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
-test('PortalStore handles initial owner CLI registration, staff accounts, password resets, and safety invariants', async () => {
+test('PortalStore handles initial admin CLI registration, staff accounts, password resets, and safety invariants', async () => {
   await withTempDir(async (dir) => {
     const store = new PortalStore(path.join(dir, 'db.json'));
     assert.equal(await store.hasAnyUsers(), false);
 
-    const owner = await store.registerInitialOwner({
-      username: 'OwnerAdmin',
-      displayName: 'RY AGRI Owner',
-      password: 'OwnerPass2026!',
+    const admin = await store.registerInitialAdmin({
+      username: 'PortalAdmin',
+      displayName: 'RY AGRI Admin',
+      password: 'AdminPass2026!',
     });
-    assert.equal(owner.username, 'owneradmin');
-    assert.equal(owner.role, 'owner');
+    assert.equal(admin.username, 'portaladmin');
+    assert.equal(admin.role, 'admin');
     assert.equal(await store.hasAnyUsers(), true);
 
     await assert.rejects(
-      store.registerInitialOwner({
+      store.registerInitialAdmin({
         username: 'attacker',
         displayName: 'Attacker',
         password: 'Password123!',
@@ -47,7 +47,7 @@ test('PortalStore handles initial owner CLI registration, staff accounts, passwo
         role: 'staff',
         branch: 'Mmamashia HQ',
       },
-      owner.username
+      admin.username
     );
     assert.equal(staff.role, 'staff');
 
@@ -55,14 +55,14 @@ test('PortalStore handles initial owner CLI registration, staff accounts, passwo
     assert.ok(storedStaff);
     assert.equal(await verifyPassword('StaffPass123!', storedStaff.passwordHash), true);
 
-    await store.updateUser(staff.id, { newPassword: 'NewStaff999!' }, owner.id);
+    await store.updateUser(staff.id, { newPassword: 'NewStaff999!' }, admin.id);
     const updatedStaff = await store.findUserById(staff.id);
     assert.ok(updatedStaff);
     assert.equal(await verifyPassword('NewStaff999!', updatedStaff.passwordHash), true);
 
     await assert.rejects(
-      store.updateUser(owner.id, { active: false }, staff.id),
-      /last active owner/i
+      store.updateUser(admin.id, { active: false }, staff.id),
+      /last active admin/i
     );
   });
 });

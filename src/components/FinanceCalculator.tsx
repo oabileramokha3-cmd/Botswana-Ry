@@ -72,7 +72,7 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
   const formatPula = (num: number) => `P ${Math.round(num).toLocaleString('en-US')}`;
 
   const handleRequestQuoteWithFinance = () => {
-    const notes = `Calculated finance plan: ${currentProgram.name} (${currentProgram.rate}%). Equipment Cost: ${formatPula(equipmentCost)}, Deposit: ${depositPercent}% (${formatPula(depositAmount)}), Term: ${termYears} Years. Estimated ${scheduleType === 'monthly' ? 'Monthly' : 'Seasonal'} payment: ${formatPula(scheduleType === 'monthly' ? monthlyInstallment : seasonalInstallment)}. Please provide official CEDA/NDB pro-forma invoice.`;
+    const notes = `Estimated repayment plan (${currentProgram.name}, ${currentProgram.rate}% benchmark). Equipment Cost: ${formatPula(equipmentCost)}, Deposit: ${depositPercent}% (${formatPula(depositAmount)}), Term: ${termYears} Years. Indicative ${scheduleType === 'monthly' ? 'Monthly' : 'Seasonal'} payment: ${formatPula(scheduleType === 'monthly' ? monthlyInstallment : seasonalInstallment)}. Please provide an official BWP pro-forma invoice.`;
     onPreFillInquiry(notes, currentProgram.name);
   };
 
@@ -83,13 +83,13 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#221010] border border-red-900/60 text-red-400 text-xs font-bold uppercase tracking-wider">
             <Calculator className="w-3.5 h-3.5" />
-            Botswana Farm Machinery Financing
+            Equipment Financing Estimator
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
-            CEDA &amp; NDB AGRICULTURAL FINANCE CALCULATOR
+            MACHINERY REPAYMENT ESTIMATOR
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Estimate your monthly or seasonal harvest repayments for tractors and implements. RY AGRI Botswana provides all official accredited pro-forma invoices and technical verification documents.
+            Estimate indicative monthly or post-harvest repayments for your equipment purchase. RY AGRI Botswana welcomes customers funded by CEDA, NDB, and commercial banks and issues official BWP pro-forma invoices for your application.
           </p>
         </div>
 
@@ -100,7 +100,7 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
             {/* Program Tabs */}
             <div>
               <label className="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-2.5">
-                Select Financing Scheme in Botswana
+                Select Reference Funding Benchmark
               </label>
               <div className="grid sm:grid-cols-3 gap-2.5">
                 {programs.map((prog) => {
@@ -172,7 +172,7 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
               />
               <div className="flex justify-between text-[11px] text-gray-500">
                 <span>0% (Full Facility)</span>
-                <span>15% (Standard CEDA)</span>
+                <span>15% (Standard Deposit)</span>
                 <span>40% (Reduced Interest)</span>
               </div>
             </div>
@@ -236,7 +236,7 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
           <div className="lg:col-span-5 bg-gradient-to-br from-[#16141a] via-[#151215] to-[#1a0e0e] border border-red-900/40 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6 relative overflow-hidden">
             <div className="border-b border-red-900/30 pb-4">
               <span className="text-[11px] font-bold uppercase tracking-wider text-red-400 block mb-1">
-                Estimated Loan Repayment
+                Indicative Repayment Estimate
               </span>
               <div className="text-3xl sm:text-4xl font-black text-white font-heading">
                 {scheduleType === 'monthly' ? formatPula(monthlyInstallment) : formatPula(seasonalInstallment)}
@@ -245,7 +245,7 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
                 </span>
               </div>
               <span className="text-xs text-gray-400 block mt-1">
-                Based on {currentProgram.name} at {currentProgram.rate}% p.a.
+                Indicative figure using {currentProgram.name} ({currentProgram.rate}% p.a.). Final terms are set by your lender.
               </span>
             </div>
 
@@ -277,10 +277,10 @@ export const FinanceCalculator: React.FC<FinanceCalculatorProps> = ({
             <div className="bg-[#1f1313] p-4 rounded-xl border border-red-800/40 text-xs text-gray-300 space-y-2">
               <div className="flex items-center gap-2 font-bold text-white">
                 <FileCheck className="w-4 h-4 text-red-400" />
-                <span>Applying for CEDA or NDB?</span>
+                <span>Funded by CEDA, NDB, or a Bank?</span>
               </div>
               <p className="text-[11px] text-gray-300 leading-relaxed">
-                RY AGRI provides accredited pro-forma invoices, engine serial numbers, dealership trade credentials, and technical valuation certificates required by CEDA/NDB loan officers.
+                We welcome customers purchasing through CEDA, NDB, and commercial agricultural banks. RY AGRI Botswana prepares formal BWP pro-forma invoices, specification sheets, and dealership documentation to support your funding application.
               </p>
             </div>
 

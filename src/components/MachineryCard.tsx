@@ -219,9 +219,9 @@ export const MachineryCard: React.FC<MachineryCardProps> = ({
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[10px] text-gray-400">Bank / Agency Finance</div>
+                <div className="text-[10px] text-gray-400">Funded Buyers Accepted</div>
                 <div className="text-xs font-semibold text-emerald-400">
-                  CEDA &amp; NDB Ready
+                  Cash, Bank, CEDA &amp; NDB
                 </div>
               </div>
             </>
@@ -237,7 +237,7 @@ export const MachineryCard: React.FC<MachineryCardProps> = ({
               </div>
 
               <div className="text-right">
-                <div className="text-[10px] text-gray-400">Est. CEDA / NDB</div>
+                <div className="text-[10px] text-gray-400">Est. Asset Finance</div>
                 <div className="text-xs font-semibold text-emerald-400 tabular-nums">
                   ~P {estimateMonthlyCeda(item.priceBWP).toLocaleString('en-US')}/mo
                 </div>

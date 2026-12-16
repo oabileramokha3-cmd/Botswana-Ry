@@ -699,7 +699,7 @@ export const RequestsManager: React.FC<RequestsManagerProps> = ({
                     rows={4}
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
-                    placeholder="Record call outcomes, CEDA pro-forma status, trade-in quotes, or parts ETA..."
+                    placeholder="Record call outcomes, pro-forma invoice status, trade-in quotes, or parts ETA..."
                     className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500 resize-none"
                   />
                 </div>

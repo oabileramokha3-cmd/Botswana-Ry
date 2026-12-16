@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import express from 'express';
 import handler, { normalizeVercelUrl } from '../api/index.ts';
-import { createPortalRouter } from './app.ts';
+import portalHandler from '../api/portal.ts';
+import { cleanEnvValue, createPortalRouter } from './app.ts';
 
 async function withTempDir(fn: (dir: string) => Promise<void>) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ryagri-app-test-'));
@@ -17,33 +18,43 @@ async function withTempDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
+test('cleanEnvValue strips optional matching surrounding quotes and whitespace', () => {
+  assert.equal(cleanEnvValue('  "my.admin"  '), 'my.admin');
+  assert.equal(cleanEnvValue(" 'StrongPass!123' "), 'StrongPass!123');
+  assert.equal(cleanEnvValue('plain.value'), 'plain.value');
+  assert.equal(cleanEnvValue('""'), '');
+});
+
 test('normalizeVercelUrl rewrites Vercel __route query params while keeping extra query params', () => {
   assert.equal(normalizeVercelUrl('/api/index?__route=auth/status'), '/auth/status');
+  assert.equal(normalizeVercelUrl('/api/portal?__route=auth/login'), '/auth/login');
   assert.equal(
-    normalizeVercelUrl('/api/index?__route=portal/requests&filter=new'),
+    normalizeVercelUrl('/api/portal?__route=portal/requests&filter=new'),
     '/portal/requests?filter=new'
   );
   assert.equal(normalizeVercelUrl('/api/auth/login'), '/api/auth/login');
 });
 
-test('Vercel serverless handler serves /api/index?__route=auth/status and /catalog without 404', async () => {
-  const server = http.createServer(handler);
+test('Vercel serverless handlers serve /api/portal and /api/index routes without 404', async () => {
+  const server = http.createServer(portalHandler);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
     const addr = server.address();
     assert.ok(addr && typeof addr === 'object');
     const baseUrl = `http://127.0.0.1:${addr.port}`;
 
-    const statusRes = await fetch(`${baseUrl}/api/index?__route=auth/status`);
+    const statusRes = await fetch(`${baseUrl}/api/portal?__route=auth/status`);
     assert.equal(statusRes.status, 200);
     const statusJson = (await statusRes.json()) as {
       loginOnly: boolean;
       portalConfigured: boolean;
+      authMode: string;
     };
     assert.equal(statusJson.loginOnly, true);
     assert.equal(typeof statusJson.portalConfigured, 'boolean');
+    assert.ok(['environment', 'database', 'unconfigured'].includes(statusJson.authMode));
 
-    const catalogRes = await fetch(`${baseUrl}/api/index?__route=catalog`);
+    const catalogRes = await fetch(`${baseUrl}/api/portal?__route=catalog`);
     assert.equal(catalogRes.status, 200);
     const catalogJson = (await catalogRes.json()) as { inventory: unknown[] };
     assert.ok(Array.isArray(catalogJson.inventory) && catalogJson.inventory.length > 0);
@@ -52,126 +63,180 @@ test('Vercel serverless handler serves /api/index?__route=auth/status and /catal
       server.close((err) => (err ? reject(err) : resolve()))
     );
   }
+
+  const indexServer = http.createServer(handler);
+  await new Promise<void>((resolve) => indexServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const addr = indexServer.address();
+    assert.ok(addr && typeof addr === 'object');
+    const res = await fetch(`http://127.0.0.1:${addr.port}/api/index?__route=auth/status`);
+    assert.equal(res.status, 200);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      indexServer.close((err) => (err ? reject(err) : resolve()))
+    );
+  }
 });
 
-test('Portal router enforces login-only access, rejects bootstrap/unregistered login, and enforces RBAC', async () => {
+test('Portal router enforces login-only access, strips env quotes, keeps serverless tokens valid across instances, and enforces Admin RBAC', async () => {
   await withTempDir(async (dir) => {
-    const app = express();
-    app.use(
-      '/api',
-      createPortalRouter({
-        dbFilePath: path.join(dir, 'db.json'),
-        uploadDir: path.join(dir, 'uploads'),
-        sessionSecret: 'test-session-secret-with-plenty-of-entropy-123456',
-        envAdminUser: 'owner.test',
-        envAdminPass: 'StrongOwnerPass!2026',
-      })
-    );
-
-    const server = http.createServer(app);
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-
+    const dirB = await fs.mkdtemp(path.join(os.tmpdir(), 'ryagri-app-test-b-'));
     try {
-      const addr = server.address();
-      assert.ok(addr && typeof addr === 'object');
-      const baseUrl = `http://127.0.0.1:${addr.port}`;
-
-      // 1. Public bootstrap/self-registration must always be forbidden
-      const bootstrapRes = await fetch(`${baseUrl}/api/auth/bootstrap`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: 'intruder',
-          displayName: 'Intruder',
-          password: 'Password123!',
-        }),
-      });
-      assert.equal(bootstrapRes.status, 403);
-
-      // 2. Unregistered credentials fail with 401
-      const badLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: 'random.visitor',
-          password: 'WrongPassword123!',
-        }),
-      });
-      assert.equal(badLoginRes.status, 401);
-
-      // 3. Unauthenticated access to portal requests fails with 401
-      const unauthPortalRes = await fetch(`${baseUrl}/api/portal/requests`);
-      assert.equal(unauthPortalRes.status, 401);
-
-      // 4. Registered owner login succeeds and receives Bearer token
-      const ownerLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: 'owner.test',
-          password: 'StrongOwnerPass!2026',
-        }),
-      });
-      assert.equal(ownerLoginRes.status, 200);
-      const ownerLoginJson = (await ownerLoginRes.json()) as {
-        token: string;
-        user: { role: string };
-      };
-      assert.equal(ownerLoginJson.user.role, 'owner');
-      assert.ok(ownerLoginJson.token.length > 20);
-
-      // 5. Owner creates a staff account
-      const createStaffRes = await fetch(`${baseUrl}/api/portal/staff`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${ownerLoginJson.token}`,
-        },
-        body: JSON.stringify({
-          username: 'kabo.sales',
-          displayName: 'Kabo M.',
-          password: 'StaffPassword!2026',
-          role: 'staff',
-          branch: 'Mmamashia HQ',
-        }),
-      });
-      assert.equal(createStaffRes.status, 201);
-
-      // 6. Staff account signs in and can access inquiries but is denied owner-only endpoints (403)
-      const staffLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: 'kabo.sales',
-          password: 'StaffPassword!2026',
-        }),
-      });
-      assert.equal(staffLoginRes.status, 200);
-      const staffLoginJson = (await staffLoginRes.json()) as {
-        token: string;
-        user: { role: string };
-      };
-      assert.equal(staffLoginJson.user.role, 'staff');
-
-      const staffRequestsRes = await fetch(`${baseUrl}/api/portal/requests`, {
-        headers: { Authorization: `Bearer ${staffLoginJson.token}` },
-      });
-      assert.equal(staffRequestsRes.status, 200);
-
-      const staffStaffListRes = await fetch(`${baseUrl}/api/portal/staff`, {
-        headers: { Authorization: `Bearer ${staffLoginJson.token}` },
-      });
-      assert.equal(staffStaffListRes.status, 403);
-
-      const staffDeleteItemRes = await fetch(`${baseUrl}/api/portal/inventory/wheeled-tractor-rn-rk-rd`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${staffLoginJson.token}` },
-      });
-      assert.equal(staffDeleteItemRes.status, 403);
-    } finally {
-      await new Promise<void>((resolve, reject) =>
-        server.close((err) => (err ? reject(err) : resolve()))
+      const appA = express();
+      appA.use(
+        '/api',
+        createPortalRouter({
+          dbFilePath: path.join(dir, 'db.json'),
+          uploadDir: path.join(dir, 'uploads'),
+          envAdminUser: '"admin.test"',
+          envAdminPass: '"StrongAdminPass!2026"',
+        })
       );
+
+      // Independent instance with separate /tmp directory & no SESSION_SECRET (simulating Vercel cold start)
+      const appB = express();
+      appB.use(
+        '/api',
+        createPortalRouter({
+          dbFilePath: path.join(dirB, 'db.json'),
+          uploadDir: path.join(dirB, 'uploads'),
+          envAdminUser: 'admin.test',
+          envAdminPass: 'StrongAdminPass!2026',
+        })
+      );
+
+      const serverA = http.createServer(appA);
+      const serverB = http.createServer(appB);
+      await new Promise<void>((resolve) => serverA.listen(0, '127.0.0.1', resolve));
+      await new Promise<void>((resolve) => serverB.listen(0, '127.0.0.1', resolve));
+
+      try {
+        const addrA = serverA.address();
+        const addrB = serverB.address();
+        assert.ok(addrA && typeof addrA === 'object');
+        assert.ok(addrB && typeof addrB === 'object');
+        const baseUrl = `http://127.0.0.1:${addrA.port}`;
+        const baseUrlB = `http://127.0.0.1:${addrB.port}`;
+
+        // 1. Auth status indicates environment configuration
+        const statusRes = await fetch(`${baseUrl}/api/auth/status`);
+        assert.equal(statusRes.status, 200);
+        const statusJson = (await statusRes.json()) as {
+          portalConfigured: boolean;
+          authMode: string;
+        };
+        assert.equal(statusJson.portalConfigured, true);
+        assert.equal(statusJson.authMode, 'environment');
+
+        // 2. Public bootstrap/self-registration must always be forbidden
+        const bootstrapRes = await fetch(`${baseUrl}/api/auth/bootstrap`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: 'intruder',
+            displayName: 'Intruder',
+            password: 'Password123!',
+          }),
+        });
+        assert.equal(bootstrapRes.status, 403);
+
+        // 3. Unregistered credentials fail with 401
+        const badLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: 'random.visitor',
+            password: 'WrongPassword123!',
+          }),
+        });
+        assert.equal(badLoginRes.status, 401);
+
+        // 4. Unauthenticated access to portal requests fails with 401
+        const unauthPortalRes = await fetch(`${baseUrl}/api/portal/requests`);
+        assert.equal(unauthPortalRes.status, 401);
+
+        // 5. Registered admin login succeeds (even when env var had surrounding quotes) and receives Bearer token
+        const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: 'admin.test',
+            password: 'StrongAdminPass!2026',
+          }),
+        });
+        assert.equal(adminLoginRes.status, 200);
+        const adminLoginJson = (await adminLoginRes.json()) as {
+          token: string;
+          user: { role: string };
+        };
+        assert.equal(adminLoginJson.user.role, 'admin');
+        assert.ok(adminLoginJson.token.length > 20);
+
+        // 6. Token signed by instance A stays valid on instance B (serverless cold-start safety)
+        const meOnBRes = await fetch(`${baseUrlB}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${adminLoginJson.token}` },
+        });
+        assert.equal(meOnBRes.status, 200);
+
+        // 7. Admin creates a staff account
+        const createStaffRes = await fetch(`${baseUrl}/api/portal/staff`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            username: 'kabo.sales',
+            displayName: 'Kabo M.',
+            password: 'StaffPassword!2026',
+            role: 'staff',
+            branch: 'Mmamashia HQ',
+          }),
+        });
+        assert.equal(createStaffRes.status, 201);
+
+        // 8. Staff account signs in and can access inquiries but is denied admin-only endpoints (403)
+        const staffLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: 'kabo.sales',
+            password: 'StaffPassword!2026',
+          }),
+        });
+        assert.equal(staffLoginRes.status, 200);
+        const staffLoginJson = (await staffLoginRes.json()) as {
+          token: string;
+          user: { role: string };
+        };
+        assert.equal(staffLoginJson.user.role, 'staff');
+
+        const staffRequestsRes = await fetch(`${baseUrl}/api/portal/requests`, {
+          headers: { Authorization: `Bearer ${staffLoginJson.token}` },
+        });
+        assert.equal(staffRequestsRes.status, 200);
+
+        const staffStaffListRes = await fetch(`${baseUrl}/api/portal/staff`, {
+          headers: { Authorization: `Bearer ${staffLoginJson.token}` },
+        });
+        assert.equal(staffStaffListRes.status, 403);
+
+        const staffDeleteItemRes = await fetch(`${baseUrl}/api/portal/inventory/wheeled-tractor-rn-rk-rd`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${staffLoginJson.token}` },
+        });
+        assert.equal(staffDeleteItemRes.status, 403);
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          serverA.close((err) => (err ? reject(err) : resolve()))
+        );
+        await new Promise<void>((resolve, reject) =>
+          serverB.close((err) => (err ? reject(err) : resolve()))
+        );
+      }
+    } finally {
+      await fs.rm(dirB, { recursive: true, force: true });
     }
   });
 });
+

@@ -16,6 +16,7 @@ import type {
 } from '../src/types/index.ts';
 import {
   hashPassword,
+  isAdminRole,
   normalizeUsername,
   validatePasswordStrength,
   validateUsername,
@@ -165,7 +166,7 @@ export class PortalStore {
     return db.users.find((u) => normalizeUsername(u.username) === normalized) ?? null;
   }
 
-  async registerInitialOwner(input: {
+  async registerInitialAdmin(input: {
     username: string;
     displayName: string;
     password: string;
@@ -178,18 +179,18 @@ export class PortalStore {
     if (!passCheck.valid) {
       throw new Error(passCheck.error);
     }
-    const displayName = input.displayName.trim() || 'Dealership Owner';
+    const displayName = input.displayName.trim() || 'Dealership Admin';
 
     return this.runSerialized(async (db) => {
       if (db.users.length > 0) {
-        throw new Error('Owner account has already been configured.');
+        throw new Error('Admin account has already been configured.');
       }
       const now = new Date().toISOString();
       const user: StoredPortalUser = {
         id: crypto.randomUUID(),
         username: normalizeUsername(input.username),
         displayName,
-        role: 'owner',
+        role: 'admin',
         branch: 'Mmamashia HQ',
         active: true,
         createdAt: now,
@@ -201,6 +202,14 @@ export class PortalStore {
       await this.persist(db);
       return toPublicUser(user);
     });
+  }
+
+  async registerInitialOwner(input: {
+    username: string;
+    displayName: string;
+    password: string;
+  }): Promise<PortalUserPublic> {
+    return this.registerInitialAdmin(input);
   }
 
   async createUser(
@@ -225,7 +234,7 @@ export class PortalStore {
     if (displayName.length < 2 || displayName.length > 60) {
       throw new Error('Staff full name must be between 2 and 60 characters.');
     }
-    const role: PortalRole = input.role === 'owner' ? 'owner' : 'staff';
+    const role: PortalRole = isAdminRole(input.role) ? 'admin' : 'staff';
     const branch = input.branch.trim() || 'Mmamashia HQ';
     const normalized = normalizeUsername(input.username);
 
@@ -276,12 +285,12 @@ export class PortalStore {
         throw new Error('Staff account not found.');
       }
 
-      const activeOwners = db.users.filter((u) => u.active && u.role === 'owner');
-      const isTargetLastActiveOwner =
-        target.active && target.role === 'owner' && activeOwners.length <= 1;
+      const activeAdmins = db.users.filter((u) => u.active && isAdminRole(u.role));
+      const isTargetLastActiveAdmin =
+        target.active && isAdminRole(target.role) && activeAdmins.length <= 1;
 
-      if (isTargetLastActiveOwner && (patch.active === false || patch.role === 'staff')) {
-        throw new Error('Cannot deactivate or demote the last active owner account.');
+      if (isTargetLastActiveAdmin && (patch.active === false || patch.role === 'staff')) {
+        throw new Error('Cannot deactivate or demote the last active admin account.');
       }
 
       if (target.id === actingUserId && patch.active === false) {
@@ -295,8 +304,8 @@ export class PortalStore {
         }
         target.displayName = trimmed;
       }
-      if (patch.role === 'owner' || patch.role === 'staff') {
-        target.role = patch.role;
+      if (patch.role === 'admin' || patch.role === 'owner' || patch.role === 'staff') {
+        target.role = isAdminRole(patch.role) ? 'admin' : 'staff';
       }
       if (patch.branch !== undefined) {
         target.branch = patch.branch.trim() || target.branch;
@@ -324,9 +333,9 @@ export class PortalStore {
       if (target.id === actingUserId) {
         throw new Error('You cannot delete your own currently signed-in account.');
       }
-      const activeOwners = db.users.filter((u) => u.active && u.role === 'owner');
-      if (target.active && target.role === 'owner' && activeOwners.length <= 1) {
-        throw new Error('Cannot delete the last active owner account.');
+      const activeAdmins = db.users.filter((u) => u.active && isAdminRole(u.role));
+      if (target.active && isAdminRole(target.role) && activeAdmins.length <= 1) {
+        throw new Error('Cannot delete the last active admin account.');
       }
       db.users.splice(index, 1);
       await this.persist(db);

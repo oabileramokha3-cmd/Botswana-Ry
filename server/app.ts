@@ -9,6 +9,7 @@ import {
   LoginRateLimiter,
   constantTimeMatch,
   createSessionToken,
+  isAdminRole,
   normalizeUsername,
   verifyPassword,
   verifySessionToken,
@@ -18,7 +19,7 @@ import { saveUploadedImage } from './uploads.ts';
 
 interface AuthenticatedRequest extends Request {
   portalUser?: PortalUserPublic;
-  isEnvOwner?: boolean;
+  isEnvAdmin?: boolean;
 }
 
 export interface CreateServerOptions {
@@ -43,9 +44,39 @@ export function getDefaultStoragePaths(): { dataDir: string; uploadDir: string }
   };
 }
 
-export function getOrCreateSessionSecret(dataDir: string): string {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) {
-    return process.env.SESSION_SECRET.trim();
+export function cleanEnvValue(raw?: string): string {
+  const trimmed = (raw ?? '').trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function firstNonEmptyEnv(explicit: string | undefined, keys: string[]): string {
+  if (explicit !== undefined) {
+    return cleanEnvValue(explicit);
+  }
+  for (const key of keys) {
+    const val = cleanEnvValue(process.env[key]);
+    if (val) return val;
+  }
+  return '';
+}
+
+export function getOrCreateSessionSecret(dataDir: string, deterministicSeed?: string): string {
+  const envSecret = cleanEnvValue(process.env.SESSION_SECRET);
+  if (envSecret) {
+    return envSecret;
+  }
+  if (deterministicSeed) {
+    return crypto
+      .createHmac('sha256', 'ryagri-portal-session-key-v1')
+      .update(deterministicSeed)
+      .digest('hex');
   }
   const secretPath = path.join(dataDir, '.session-secret');
   try {
@@ -71,12 +102,27 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   const dbFilePath = options.dbFilePath || path.join(defaults.dataDir, 'ryagri-db.json');
   const uploadDir = path.resolve(options.uploadDir || defaults.uploadDir);
   const store = new PortalStore(dbFilePath);
-  const sessionSecret =
-    options.sessionSecret || getOrCreateSessionSecret(path.dirname(dbFilePath));
 
-  const envAdminUser = (options.envAdminUser ?? process.env.PORTAL_ADMIN_USER ?? '').trim();
-  const envAdminPass = (options.envAdminPass ?? process.env.PORTAL_ADMIN_PASS ?? '').trim();
+  const envAdminUser = firstNonEmptyEnv(options.envAdminUser, [
+    'PORTAL_ADMIN_USER',
+    'PORTAL_ADMIN_USERNAME',
+    'ADMIN_USER',
+    'ADMIN_USERNAME',
+  ]);
+  const envAdminPass = firstNonEmptyEnv(options.envAdminPass, [
+    'PORTAL_ADMIN_PASS',
+    'PORTAL_ADMIN_PASSWORD',
+    'ADMIN_PASS',
+    'ADMIN_PASSWORD',
+  ]);
   const envAdminConfigured = Boolean(envAdminUser && envAdminPass);
+
+  const sessionSecret =
+    options.sessionSecret ||
+    getOrCreateSessionSecret(
+      path.dirname(dbFilePath),
+      envAdminConfigured ? `${normalizeUsername(envAdminUser)}:${envAdminPass}` : undefined
+    );
 
   const loginLimiter = new LoginRateLimiter(8, 10 * 60 * 1000);
   const ipLoginLimiter = new LoginRateLimiter(20, 15 * 60 * 1000);
@@ -107,19 +153,19 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
         return;
       }
 
-      if (envAdminConfigured && payload.sub === 'env-owner') {
+      if (envAdminConfigured && (payload.sub === 'env-admin' || payload.sub === 'env-owner')) {
         req.portalUser = {
-          id: 'env-owner',
+          id: 'env-admin',
           username: normalizeUsername(envAdminUser),
-          displayName: 'Dealership Owner',
-          role: 'owner',
+          displayName: 'Dealership Admin',
+          role: 'admin',
           branch: 'Mmamashia HQ',
           active: true,
           createdAt: new Date(0).toISOString(),
           updatedAt: new Date(0).toISOString(),
           createdBy: 'environment',
         };
-        req.isEnvOwner = true;
+        req.isEnvAdmin = true;
         next();
         return;
       }
@@ -132,16 +178,16 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
 
       const { passwordHash: _ignored, ...publicUser } = user;
       req.portalUser = publicUser;
-      req.isEnvOwner = false;
+      req.isEnvAdmin = false;
       next();
     } catch (error) {
       next(error);
     }
   };
 
-  const requireOwner = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    if (!req.portalUser || req.portalUser.role !== 'owner') {
-      res.status(403).json({ error: 'Owner permissions are required for this action.' });
+  const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    if (!req.portalUser || !isAdminRole(req.portalUser.role)) {
+      res.status(403).json({ error: 'Admin permissions are required for this action.' });
       return;
     }
     next();
@@ -196,9 +242,15 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   router.get('/auth/status', async (_req: Request, res: Response) => {
     try {
       const hasUsers = await store.hasAnyUsers();
+      const authMode = envAdminConfigured
+        ? 'environment'
+        : hasUsers
+          ? 'database'
+          : 'unconfigured';
       res.json({
         loginOnly: true,
         portalConfigured: envAdminConfigured || hasUsers,
+        authMode,
       });
     } catch (error) {
       res.status(500).json({
@@ -251,19 +303,19 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
       ) {
         loginLimiter.reset(limiterKey);
         ipLoginLimiter.reset(clientIp);
-        const ownerPublic: PortalUserPublic = {
-          id: 'env-owner',
+        const adminPublic: PortalUserPublic = {
+          id: 'env-admin',
           username: normalizeUsername(envAdminUser),
-          displayName: 'Dealership Owner',
-          role: 'owner',
+          displayName: 'Dealership Admin',
+          role: 'admin',
           branch: 'Mmamashia HQ',
           active: true,
           createdAt: new Date(0).toISOString(),
           updatedAt: new Date(0).toISOString(),
           createdBy: 'environment',
         };
-        const token = createSessionToken(ownerPublic, sessionSecret);
-        res.json({ token, user: ownerPublic });
+        const token = createSessionToken(adminPublic, sessionSecret);
+        res.json({ token, user: adminPublic });
         return;
       }
 
@@ -304,9 +356,9 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     requireAuth,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
-        if (req.isEnvOwner) {
+        if (req.isEnvAdmin) {
           res.status(400).json({
-            error: 'This owner login is managed via environment variables.',
+            error: 'This admin login is managed via environment variables.',
           });
           return;
         }
@@ -401,7 +453,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   router.delete(
     '/portal/inventory/:id',
     requireAuth,
-    requireOwner,
+    requireAdmin,
     async (req: Request, res: Response) => {
       try {
         await store.deleteMachinery(String(req.params.id));
@@ -414,11 +466,11 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   );
 
-  // Branch Management (Owner only)
+  // Branch Management (Admin only)
   router.put(
     '/portal/branches/:index',
     requireAuth,
-    requireOwner,
+    requireAdmin,
     async (req: Request, res: Response) => {
       try {
         const index = Number(req.params.index);
@@ -432,11 +484,11 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   );
 
-  // Staff Accounts & Passwords (Owner only)
+  // Staff Accounts & Passwords (Admin only)
   router.get(
     '/portal/staff',
     requireAuth,
-    requireOwner,
+    requireAdmin,
     async (_req: Request, res: Response) => {
       try {
         const users = await store.listUsersPublic();
@@ -452,7 +504,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   router.post(
     '/portal/staff',
     requireAuth,
-    requireOwner,
+    requireAdmin,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
         const { username, displayName, password, role, branch } = req.body || {};
@@ -461,7 +513,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
             username: String(username || ''),
             displayName: String(displayName || ''),
             password: String(password || ''),
-            role: role === 'owner' ? 'owner' : 'staff',
+            role: isAdminRole(role) ? 'admin' : 'staff',
             branch: String(branch || 'Mmamashia HQ'),
           },
           req.portalUser!.username
@@ -478,7 +530,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   router.patch(
     '/portal/staff/:id',
     requireAuth,
-    requireOwner,
+    requireAdmin,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
         const user = await store.updateUser(
@@ -498,7 +550,7 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
   router.delete(
     '/portal/staff/:id',
     requireAuth,
-    requireOwner,
+    requireAdmin,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
         await store.deleteUser(String(req.params.id), req.portalUser!.id);

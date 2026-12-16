@@ -18,6 +18,10 @@ export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
+export function isAdminRole(role?: string | null): boolean {
+  return role === 'admin' || role === 'owner';
+}
+
 export function validateUsername(username: string): { valid: boolean; error?: string } {
   const normalized = normalizeUsername(username);
   if (normalized.length < 3 || normalized.length > 32) {
@@ -157,7 +161,7 @@ export function verifySessionToken(
       !parsed ||
       typeof parsed.sub !== 'string' ||
       typeof parsed.username !== 'string' ||
-      (parsed.role !== 'owner' && parsed.role !== 'staff') ||
+      (parsed.role !== 'admin' && parsed.role !== 'owner' && parsed.role !== 'staff') ||
       typeof parsed.exp !== 'number' ||
       parsed.exp <= now
     ) {

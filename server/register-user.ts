@@ -8,7 +8,7 @@ async function main() {
   const [, , username, password, displayNameArg, roleArg] = process.argv;
   if (!username || !password) {
     console.error(
-      'Usage: npx tsx server/register-user.ts <username> <password> [displayName] [owner|staff]'
+      'Usage: npx tsx server/register-user.ts <username> <password> [displayName] [admin|staff]'
     );
     process.exit(1);
   }
@@ -18,16 +18,16 @@ async function main() {
   const store = new PortalStore(dbFilePath);
 
   const hasUsers = await store.hasAnyUsers();
-  const role: PortalRole = roleArg === 'staff' ? 'staff' : 'owner';
-  const displayName = (displayNameArg || (role === 'owner' ? 'Dealership Owner' : 'Dealership Staff')).trim();
+  const role: PortalRole = roleArg === 'staff' ? 'staff' : 'admin';
+  const displayName = (displayNameArg || (role === 'admin' ? 'Dealership Admin' : 'Dealership Staff')).trim();
 
-  if (!hasUsers && role === 'owner') {
-    const owner = await store.registerInitialOwner({
+  if (!hasUsers && role === 'admin') {
+    const admin = await store.registerInitialAdmin({
       username,
       displayName,
       password,
     });
-    console.log(`Registered owner account "@${owner.username}" in ${dbFilePath}`);
+    console.log(`Registered admin account "@${admin.username}" in ${dbFilePath}`);
     return;
   }
 

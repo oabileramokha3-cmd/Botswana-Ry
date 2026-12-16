@@ -193,7 +193,7 @@ export const MachineryDetailModal: React.FC<MachineryDetailModalProps> = ({
                 {formatMachineryPrice(item)}
               </span>
               <span className="text-xs text-emerald-400 font-semibold mt-0.5 block">
-                CEDA &amp; NDB Pro-Forma Ready
+                Cash, Bank, CEDA &amp; NDB Pro-Formas
               </span>
             </div>
           </div>

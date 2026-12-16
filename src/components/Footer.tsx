@@ -94,7 +94,7 @@ export const Footer: React.FC<FooterProps> = ({
             <div className="pt-2 text-[11px] text-gray-400 space-y-1.5">
               <div className="flex items-center gap-1.5 text-gray-300">
                 <ShieldCheck className="w-4 h-4 text-red-500 shrink-0" />
-                <span>CEDA &amp; NDB Accredited Machinery Vendor</span>
+                <span>CEDA, NDB &amp; Bank-Funded Customers Welcome</span>
               </div>
               <div className="flex items-center gap-1.5 text-gray-300">
                 <Truck className="w-4 h-4 text-red-500 shrink-0" />
@@ -159,12 +159,12 @@ export const Footer: React.FC<FooterProps> = ({
             <ul className="space-y-2 text-gray-400">
               <li>
                 <button type="button" onClick={() => onNavigate('finance')} className="hover:text-red-400 transition-colors cursor-pointer">
-                  CEDA Agri-Business Loan Calculator
+                  Machinery Repayment Estimator
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => onNavigate('finance')} className="hover:text-red-400 transition-colors cursor-pointer">
-                  NDB Asset Finance Pro-Formas
+                  Bank, CEDA &amp; NDB Pro-Formas
                 </button>
               </li>
               <li>
@@ -240,7 +240,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* SEO Breadcrumbs / Tag Cloud */}
         <div className="mt-12 pt-6 border-t border-[#181a23] text-[11px] text-gray-500">
           <p className="mb-2">
-            <strong className="text-gray-400">RY AGRI Botswana Machinery Categories:</strong> Tractors for sale in Botswana &bull; Mmamashia agricultural machinery hub &bull; Pandamatenga heavy commercial tractors &bull; CEDA farming loan tractor quotes &bull; Disc ploughs Botswana &bull; Precision grain planters &bull; Crop sprayers &bull; Round balers &amp; hammer mills &bull; Water pumps &bull; Agro mechanization Botswana.
+            <strong className="text-gray-400">RY AGRI Botswana Machinery Categories:</strong> Tractors for sale in Botswana &bull; Mmamashia agricultural machinery hub &bull; Pandamatenga heavy commercial tractors &bull; Pro-forma invoices for CEDA, NDB &amp; bank buyers &bull; Disc ploughs Botswana &bull; Precision grain planters &bull; Crop sprayers &bull; Round balers &amp; hammer mills &bull; Water pumps &bull; Agro mechanization Botswana.
           </p>
         </div>
 
@@ -257,7 +257,7 @@ export const Footer: React.FC<FooterProps> = ({
               className="flex items-center gap-1.5 text-gray-400 hover:text-red-400 transition-colors cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>Owner &amp; Staff Portal</span>
+              <span>Admin &amp; Staff Portal</span>
             </button>
             <span className="text-gray-700" aria-hidden="true">|</span>
             <button

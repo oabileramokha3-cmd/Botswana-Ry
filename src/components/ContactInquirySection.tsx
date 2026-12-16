@@ -69,7 +69,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
       setFormData((prev) => ({
         ...prev,
         notes: prefilledNotes,
-        inquiryType: 'CEDA / NDB Pro-Forma Invoice',
+        inquiryType: 'Pro-Forma Invoice (Bank / CEDA / NDB)',
       }));
     }
   }, [prefilledNotes]);
@@ -118,7 +118,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
             REQUEST OFFICIAL QUOTE OR PRO-FORMA INVOICE
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Get an instant official quotation valid for commercial bank purchase or CEDA/NDB loan submissions. Complete nationwide field demonstrations available.
+            Get an official quotation tailored for cash purchases or customers funded by CEDA, NDB, and commercial banks. Nationwide field demonstrations available.
           </p>
         </div>
 
@@ -249,10 +249,10 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
             <div className="bg-[#12141c] border border-[#262b3a] rounded-2xl p-6 space-y-3 text-xs text-gray-300">
               <div className="flex items-center gap-2 text-white font-bold">
                 <ShieldCheck className="w-4 h-4 text-red-500" />
-                <span>Accreditation &amp; Delivery Promise</span>
+                <span>Dealership Documentation &amp; Delivery Promise</span>
               </div>
               <ul className="space-y-2 text-gray-300 text-[11px] list-disc list-inside">
-                <li>Pre-approval documentation provided within 24 hours for CEDA &amp; NDB.</li>
+                <li>Official pro-forma invoices prepared within 24 hours for cash, bank, CEDA, and NDB-funded buyers.</li>
                 <li>Free operator calibration and safety handover on your farm.</li>
                 <li>Zero import duties / VAT exemption processing support for registered farmers.</li>
               </ul>
@@ -447,7 +447,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   <div className="grid sm:grid-cols-2 gap-2 text-xs">
                     {[
                       'Instant Price Quote',
-                      'CEDA / NDB Pro-Forma Invoice',
+                      'Pro-Forma Invoice (Bank / CEDA / NDB)',
                       'Book a Farm Demonstration',
                       'Spare Parts & Attachments',
                     ].map((type) => (

@@ -2812,7 +2812,7 @@ export const FARMER_REVIEWS = [
     equipmentPurchased: 'TB754 4WD Tractor, PDP-4 Disc Plough & FY-4H Maize Planter',
     rating: 5,
     date: 'March 2026',
-    text: 'We financed our tractor and implement bundle through CEDA. RY AGRI prepared all pro-forma invoices and catalog specifications cleanly. The TB754 and FY-4H planter delivered an even stand across our maize lands.',
+    text: 'We purchased our tractor and implement bundle using funding from CEDA. RY AGRI prepared the pro-forma invoices and catalog specifications promptly, and the TB754 and FY-4H planter delivered an even stand across our maize lands.',
     verified: true,
   },
   {
@@ -2830,9 +2830,9 @@ export const FARMER_REVIEWS = [
 
 export const FAQS = [
   {
-    question: 'Does RY AGRI Botswana assist with CEDA and NDB agricultural financing?',
+    question: 'Does RY AGRI Botswana accept customers funded by CEDA, NDB, or commercial banks?',
     answer:
-      'Yes! Many of our clients acquire tractors and implements through CEDA (Citizen Entrepreneurial Development Agency) and NDB (National Development Bank). We provide official pro-forma invoices, full factory specification sheets from our May 2026 product catalog, and warranty documentation required by loan officers.',
+      'Yes. We welcome customers purchasing through CEDA (Citizen Entrepreneurial Development Agency), NDB (National Development Bank), and commercial banks, alongside cash buyers. Our Mmamashia team issues official BWP pro-forma invoices, May 2026 factory specification sheets, and warranty documentation to support your funding application.',
   },
   {
     question: 'How does field servicing and spare parts support work across Botswana?',
@@ -2852,6 +2852,6 @@ export const FAQS = [
   {
     question: 'How do I get BWP pricing on catalog machines marked "Price on Request"?',
     answer:
-      'Click "Request Quote" on any machine or message us directly on WhatsApp (+267 74 448 655) or email Adminbw@ryagri.com. Our Mmamashia team will issue a live Botswana Pula (BWP) quotation or CEDA/NDB pro-forma invoice tailored to your selected model variant.',
+      'Click "Request Quote" on any machine or message us directly on WhatsApp (+267 74 448 655) or email Adminbw@ryagri.com. Our Mmamashia team will issue a live Botswana Pula (BWP) quotation or formal pro-forma invoice tailored to your selected model variant.',
   },
 ];

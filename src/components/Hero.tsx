@@ -75,7 +75,7 @@ export const Hero: React.FC<HeroProps> = ({
 
             {/* Sub-headline */}
             <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
-              One-stop service of agricultural machinery from {RY_AGRI_CONTACT.address}. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, mini excavators, disc ploughs, planters, balers, sprayers, mills, and water pumps — ready for CEDA &amp; NDB pro-forma finance.
+              One-stop service of agricultural machinery from {RY_AGRI_CONTACT.address}. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, mini excavators, disc ploughs, planters, balers, sprayers, mills, and water pumps — available for cash buyers as well as customers funded by CEDA, NDB, and commercial banks.
             </p>
 
             {/* CTAs */}
@@ -105,7 +105,7 @@ export const Hero: React.FC<HeroProps> = ({
                 className="w-full sm:w-auto px-4 py-3 rounded-lg bg-[#161821] hover:bg-[#1f222d] text-white border border-[#2b303d] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FileCheck className="w-4 h-4 text-red-400" />
-                <span>CEDA &amp; NDB Finance</span>
+                <span>Financing &amp; Pro-Formas</span>
               </button>
 
               <a
@@ -140,8 +140,8 @@ export const Hero: React.FC<HeroProps> = ({
               <div className="flex items-start gap-2">
                 <Award className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-white">CEDA &amp; NDB Approved</div>
-                  <div className="text-gray-400 text-[11px]">Pro-forma documentation</div>
+                  <div className="font-bold text-white">CEDA &amp; NDB Welcome</div>
+                  <div className="text-gray-400 text-[11px]">Pro-formas for funded buyers</div>
                 </div>
               </div>
 

@@ -92,7 +92,13 @@ export interface InquiryFormData {
   farmingType: 'Commercial Arable' | 'Horticulture' | 'Cattle Ranching' | 'Smallholder / Communal' | 'Contractor';
   machineryId?: string;
   machineryName?: string;
-  inquiryType: 'Instant Price Quote' | 'CEDA / NDB Pro-Forma Invoice' | 'Book a Farm Demonstration' | 'Spare Parts & Attachments' | 'Trade-in Consultation';
+  inquiryType:
+    | 'Instant Price Quote'
+    | 'Pro-Forma Invoice (Bank / CEDA / NDB)'
+    | 'CEDA / NDB Pro-Forma Invoice'
+    | 'Book a Farm Demonstration'
+    | 'Spare Parts & Attachments'
+    | 'Trade-in Consultation';
   notes: string;
 }
 
@@ -108,7 +114,7 @@ export interface BranchLocation {
   isHQ: boolean;
 }
 
-export type PortalRole = 'owner' | 'staff';
+export type PortalRole = 'admin' | 'staff' | 'owner';
 
 export interface PortalUserPublic {
   id: string;

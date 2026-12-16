@@ -5,6 +5,7 @@ import {
   constantTimeMatch,
   createSessionToken,
   hashPassword,
+  isAdminRole,
   validatePasswordStrength,
   validateUsername,
   verifyPassword,
@@ -19,10 +20,14 @@ test('scrypt password hashing uses unique salts and verifies accurately', async 
   assert.equal(await verifyPassword('WrongPassword123', hash1), false);
 });
 
-test('username and password validators enforce safe dealership policies', () => {
-  assert.equal(validateUsername('ryagri.owner').valid, true);
+test('username, role, and password validators enforce safe dealership policies', () => {
+  assert.equal(validateUsername('ryagri.admin').valid, true);
   assert.equal(validateUsername('ab').valid, false);
   assert.equal(validateUsername('bad user!').valid, false);
+
+  assert.equal(isAdminRole('admin'), true);
+  assert.equal(isAdminRole('owner'), true);
+  assert.equal(isAdminRole('staff'), false);
 
   assert.equal(validatePasswordStrength('StrongPass1!').valid, true);
   assert.equal(validatePasswordStrength('short1!').valid, false);
@@ -32,20 +37,29 @@ test('username and password validators enforce safe dealership policies', () => 
 test('HMAC-SHA256 session tokens verify cleanly and reject tampering or expiration', () => {
   const secret = 'test-session-secret-key';
   const token = createSessionToken(
-    { id: 'u1', username: 'owner', role: 'owner' },
+    { id: 'u1', username: 'admin', role: 'admin' },
     secret,
     60_000
   );
   const decoded = verifySessionToken(token, secret);
   assert.ok(decoded);
   assert.equal(decoded.sub, 'u1');
-  assert.equal(decoded.role, 'owner');
+  assert.equal(decoded.role, 'admin');
+
+  const legacyToken = createSessionToken(
+    { id: 'u-legacy', username: 'legacy.admin', role: 'owner' },
+    secret,
+    60_000
+  );
+  const decodedLegacy = verifySessionToken(legacyToken, secret);
+  assert.ok(decodedLegacy);
+  assert.equal(decodedLegacy.role, 'owner');
 
   const tampered = `${token.slice(0, -4)}xxxx`;
   assert.equal(verifySessionToken(tampered, secret), null);
 
   const expiredToken = createSessionToken(
-    { id: 'u1', username: 'owner', role: 'owner' },
+    { id: 'u1', username: 'admin', role: 'admin' },
     secret,
     -1000
   );

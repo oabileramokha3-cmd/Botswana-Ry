@@ -21,7 +21,7 @@ export const FaqSection: React.FC = () => {
             FREQUENTLY ASKED QUESTIONS
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
-            Everything you need to know about purchasing agricultural machinery, CEDA approvals, warranty, and field delivery in Botswana.
+            Everything you need to know about purchasing agricultural machinery, funding documentation, warranty, and field delivery in Botswana.
           </p>
         </div>
 
