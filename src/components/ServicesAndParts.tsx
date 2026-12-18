@@ -69,7 +69,7 @@ export const ServicesAndParts: React.FC<ServicesAndPartsProps> = ({
             <Wrench className="w-3.5 h-3.5" />
             <span>{settings.servicesBadge}</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
+          <h2 className="animate-text-reveal text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
             {settings.servicesTitle}
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">

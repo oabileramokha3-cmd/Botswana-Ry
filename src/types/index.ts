@@ -17,6 +17,7 @@ export type BotswanaLocation =
   | 'Kang, Botswana'
   | 'Francistown, Botswana'
   | 'Palapye, Botswana'
+  | 'Oodi, Botswana'
   | 'Nationwide Delivery';
 
 export interface MachineryVariantSpec {
@@ -43,6 +44,7 @@ export interface MachineryItem {
     | 'In Stock - Kang'
     | 'In Stock - Francistown'
     | 'In Stock - Palapye'
+    | 'In Stock - Oodi'
     | 'In Stock - Gaborone'
     | 'In Stock - Pandamatenga'
     | 'Arriving Soon'

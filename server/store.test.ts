@@ -163,12 +163,14 @@ test('PortalStore migrates legacy DBs to Mmamashia Main Warehouse + Kang, Franci
     );
 
     const branches = await store.getBranches();
-    assert.equal(branches.length, 4);
+    assert.equal(branches.length, 5);
     assert.match(branches[0].name, /Mmamashia Main Warehouse/i);
     assert.equal(branches[1].name, 'Kang, Botswana');
     assert.equal(branches[1].phone, '');
     assert.equal(branches[2].name, 'Francistown, Botswana');
     assert.equal(branches[3].name, 'Palapye, Botswana');
+    assert.equal(branches[4].name, 'Oodi, Botswana');
+    assert.equal(branches[4].whatsapp, '+267 71 810 774');
 
     const updatedKang = await store.updateBranch(1, {
       phone: '+267 651 0100',
@@ -503,4 +505,43 @@ test('PortalStore seeds the 7 Botswana sales team reps without default passwords
   });
 });
 
+test('PortalStore.updateOwnProfile allows staff to set their photo & WhatsApp without altering role or username', async () => {
+  await withTempDir(async (dir) => {
+    const store = new PortalStore(path.join(dir, 'db.json'));
+    const admin = await store.registerInitialAdmin({
+      username: 'main.admin',
+      displayName: 'Dealership Admin',
+      password: 'AdminPassword2026!',
+    });
+    const rep = await store.createUser(
+      {
+        username: 'modiriryagri',
+        displayName: 'Modiri Ry Agri',
+        password: 'InitialPassword!2026',
+        role: 'staff',
+        branch: 'Oodi, Botswana',
+        whatsapp: '+267 74 788 209',
+        showOnWebsite: true,
+      },
+      admin.username
+    );
 
+    const updated = await store.updateOwnProfile(rep.id, {
+      photoUrl: '/uploads/modiri-profile.jpg',
+      whatsapp: '+267 71 810 774',
+      branch: 'Oodi, Botswana',
+      title: 'Oodi Yard Specialist',
+    });
+
+    assert.equal(updated.photoUrl, '/uploads/modiri-profile.jpg');
+    assert.equal(updated.whatsapp, '+267 71 810 774');
+    assert.equal(updated.whatsappLink, 'https://wa.me/26771810774');
+    assert.equal(updated.branch, 'Oodi, Botswana');
+    assert.equal(updated.role, 'staff');
+    assert.equal(updated.username, 'modiriryagri');
+
+    const publicTeam = await store.listPublicSalesTeam();
+    assert.equal(publicTeam[0].photoUrl, '/uploads/modiri-profile.jpg');
+    assert.equal(publicTeam[0].whatsappUrl, 'https://wa.me/26771810774');
+  });
+});

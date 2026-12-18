@@ -23,6 +23,13 @@ interface HeroProps {
   onQuoteClick: () => void;
 }
 
+const HERO_SPECIALTY_LINES = [
+  '4WD Tractors (50HP – 140HP) Built for Botswana Heavy Soils',
+  'Stocked Across Mmamashia HQ, Kang, Francistown, Palapye & Oodi',
+  'Official BWP Pro-Forma Invoices for Cash, Bank, CEDA & NDB Buyers',
+  'Direct Field Calibration, Parts Dispatch & Mobile Mechanics Nationwide',
+];
+
 export const Hero: React.FC<HeroProps> = ({
   heroBackgroundUrl,
   siteSettings,
@@ -32,9 +39,22 @@ export const Hero: React.FC<HeroProps> = ({
 }) => {
   const [quickQuery, setQuickQuery] = React.useState('');
   const [quickCat, setQuickCat] = React.useState<MachineryCategory>('all');
+  const [specialtyIndex, setSpecialtyIndex] = React.useState(0);
   const settings = resolveSiteSettings(siteSettings);
   const activeHeroImage = heroBackgroundUrl || settings.heroBackgroundUrl;
   const whatsappHref = buildWhatsAppUrl(undefined, settings.whatsappDisplay);
+
+  React.useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const timer = window.setInterval(() => {
+      setSpecialtyIndex((prev) => (prev + 1) % HERO_SPECIALTY_LINES.length);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +81,7 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Main Hero Copy */}
           <div className="lg:col-span-8 space-y-6">
             {/* Official Brand Lockup & Tagline */}
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold tracking-wide text-red-300">
+            <div className="animate-text-reveal flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold tracking-wide text-red-300">
               <div className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
                 <img
                   src={settings.logoUrl}
@@ -79,9 +99,9 @@ export const Hero: React.FC<HeroProps> = ({
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.1] font-heading [text-wrap:balance]">
+            <h1 className="animate-text-delay-1 text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.08] font-heading [text-wrap:balance]">
               {settings.heroHeadlinePrefix}{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-red-600 to-rose-400">
+              <span className="animate-gradient-text text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-rose-200 to-red-600">
                 {settings.heroHeadlineHighlight}
               </span>
               {settings.heroHeadlineSuffix && (
@@ -92,13 +112,21 @@ export const Hero: React.FC<HeroProps> = ({
               )}
             </h1>
 
+            {/* Animated Rotating Specialty Line */}
+            <div className="animate-text-delay-2 flex items-center gap-2 text-xs sm:text-sm font-semibold text-red-300/95 min-h-[1.5rem]">
+              <span className="w-2 h-2 rounded-full bg-red-500 shrink-0 animate-pulse" aria-hidden="true" />
+              <span key={specialtyIndex} className="animate-headline-swap tracking-wide">
+                {HERO_SPECIALTY_LINES[specialtyIndex]}
+              </span>
+            </div>
+
             {/* Sub-headline */}
-            <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
+            <p className="animate-text-delay-2 text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed">
               {settings.heroDescription}
             </p>
 
             {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
+            <div className="animate-text-delay-3 flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
               <button
                 type="button"
                 onClick={onExploreClick}
@@ -146,7 +174,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-white">Mmamashia Main Warehouse</div>
-                  <div className="text-gray-400 text-[11px]">Plus Kang, F/town &amp; Palapye</div>
+                  <div className="text-gray-400 text-[11px]">Kang, F/town, Palapye &amp; Oodi</div>
                 </div>
               </div>
 
@@ -236,7 +264,7 @@ export const Hero: React.FC<HeroProps> = ({
                 <div className="bg-[#181a23] p-3 rounded-lg border border-[#232734] text-xs text-gray-300 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Mmamashia Main Warehouse, Kang, Francistown &amp; Palapye</span>
+                    <span>Mmamashia Main Warehouse, Kang, F/town, Palapye &amp; Oodi</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />

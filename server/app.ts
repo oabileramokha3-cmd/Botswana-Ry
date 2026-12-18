@@ -451,6 +451,36 @@ export function createPortalRouter(options: CreateServerOptions = {}) {
     }
   );
 
+  router.patch(
+    '/portal/me',
+    requireAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        if (req.isEnvAdmin) {
+          res.status(400).json({
+            error: 'Environment admin login does not have a sales representative profile.',
+          });
+          return;
+        }
+        const body = req.body || {};
+        const user = await store.updateOwnProfile(req.portalUser!.id, {
+          displayName: body.displayName,
+          title: body.title,
+          branch: body.branch,
+          photoUrl: body.photoUrl,
+          whatsapp: body.whatsapp,
+          whatsappLink: body.whatsappLink,
+        });
+        res.json({ user });
+      } catch (error) {
+        const status = error instanceof PortalAccessError ? error.statusCode : 400;
+        res.status(status).json({
+          error: error instanceof Error ? error.message : 'Unable to update profile.',
+        });
+      }
+    }
+  );
+
   // --- Protected Portal Routes ---
   router.get('/portal/requests', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {

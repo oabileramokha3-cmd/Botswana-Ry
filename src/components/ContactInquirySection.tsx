@@ -189,7 +189,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                   <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold text-white block">Regional Inventory Locations:</span>
-                    <span className="text-gray-300">Kang, Botswana &middot; Francistown, Botswana &middot; Palapye, Botswana</span>
+                    <span className="text-gray-300">Kang, Botswana &middot; Francistown, Botswana &middot; Palapye, Botswana &middot; Oodi, Botswana (+267 71 810 774)</span>
                   </div>
                 </div>
 
@@ -624,7 +624,7 @@ export const ContactInquirySection: React.FC<ContactInquirySectionProps> = ({
                     rows={3}
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Provide any details such as preferred delivery warehouse (Mmamashia, Kang, Francistown, Palapye), funding source (Cash, CEDA, NDB, Bank), or implements to bundle..."
+                    placeholder="Provide any details such as preferred delivery warehouse (Mmamashia, Kang, Francistown, Palapye, Oodi), funding source (Cash, CEDA, NDB, Bank), or implements to bundle..."
                     className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-red-500 resize-none"
                   />
                 </div>

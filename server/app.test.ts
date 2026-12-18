@@ -711,6 +711,152 @@ test('Seeded sales team appears on public catalog and blocks sign-in until Admin
   });
 });
 
+test('API exposes Oodi inventory yard and supports staff self profile photo, custom password, and admin reset', async () => {
+  await withTempDir(async (dir) => {
+    const app = express();
+    app.use(
+      '/api',
+      createPortalRouter({
+        dbFilePath: path.join(dir, 'db.json'),
+        uploadDir: path.join(dir, 'uploads'),
+        envAdminUser: 'admin.master',
+        envAdminPass: 'StrongMasterPass!2026',
+        seedDefaultSalesTeam: true,
+      })
+    );
 
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 
+    try {
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
 
+      // 1. Public catalog includes Oodi, Botswana with WhatsApp +267 71 810 774
+      const catRes = await fetch(`${baseUrl}/api/catalog`);
+      assert.equal(catRes.status, 200);
+      const catJson = (await catRes.json()) as {
+        branches: { name: string; whatsapp?: string }[];
+      };
+      const oodi = catJson.branches.find((b) => b.name === 'Oodi, Botswana');
+      assert.ok(oodi);
+      assert.equal(oodi.whatsapp, '+267 71 810 774');
+
+      // 2. Admin sets initial password for kebaryagri
+      const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin.master', password: 'StrongMasterPass!2026' }),
+      });
+      const { token: adminToken } = (await adminLoginRes.json()) as { token: string };
+
+      const staffListRes = await fetch(`${baseUrl}/api/portal/staff`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const { users } = (await staffListRes.json()) as {
+        users: { id: string; username: string }[];
+      };
+      const keba = users.find((u) => u.username === 'kebaryagri')!;
+
+      await fetch(`${baseUrl}/api/portal/staff/${keba.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ newPassword: 'InitialTemp!2026' }),
+      });
+
+      // 3. Keba logs in, updates own profile picture via /api/portal/me (role escalation ignored), and customizes password
+      const kebaLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'kebaryagri', password: 'InitialTemp!2026' }),
+      });
+      assert.equal(kebaLoginRes.status, 200);
+      const { token: kebaToken } = (await kebaLoginRes.json()) as { token: string };
+
+      const profileRes = await fetch(`${baseUrl}/api/portal/me`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${kebaToken}`,
+        },
+        body: JSON.stringify({
+          photoUrl: '/uploads/keba-avatar.png',
+          branch: 'Oodi, Botswana',
+          role: 'admin',
+          active: false,
+        }),
+      });
+      assert.equal(profileRes.status, 200);
+      const profileJson = (await profileRes.json()) as {
+        user: { photoUrl?: string; branch: string; role: string; active: boolean };
+      };
+      assert.equal(profileJson.user.photoUrl, '/uploads/keba-avatar.png');
+      assert.equal(profileJson.user.branch, 'Oodi, Botswana');
+      assert.equal(profileJson.user.role, 'staff');
+      assert.equal(profileJson.user.active, true);
+
+      // Verify public sales team immediately shows Keba's uploaded profile photo
+      const catAfterProfile = (await (await fetch(`${baseUrl}/api/catalog`)).json()) as {
+        salesTeam: { username?: string; displayName: string; photoUrl?: string; branch: string }[];
+      };
+      const publicKeba = catAfterProfile.salesTeam.find((r) => r.displayName === 'Keba Ry Agri');
+      assert.equal(publicKeba?.photoUrl, '/uploads/keba-avatar.png');
+      assert.equal(publicKeba?.branch, 'Oodi, Botswana');
+
+      // Staff member customizes own password
+      const customPassRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${kebaToken}`,
+        },
+        body: JSON.stringify({
+          currentPassword: 'InitialTemp!2026',
+          newPassword: 'KebaCustom!2026',
+        }),
+      });
+      assert.equal(customPassRes.status, 200);
+
+      // Login with customized password succeeds; old fails
+      const failOld = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'kebaryagri', password: 'InitialTemp!2026' }),
+      });
+      assert.equal(failOld.status, 401);
+
+      const okCustom = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'kebaryagri', password: 'KebaCustom!2026' }),
+      });
+      assert.equal(okCustom.status, 200);
+
+      // 4. Admin can still reset forgotten password anytime
+      const adminResetRes = await fetch(`${baseUrl}/api/portal/staff/${keba.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ newPassword: 'AdminReset!2026' }),
+      });
+      assert.equal(adminResetRes.status, 200);
+
+      const okReset = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'kebaryagri', password: 'AdminReset!2026' }),
+      });
+      assert.equal(okReset.status, 200);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
+    }
+  });
+});

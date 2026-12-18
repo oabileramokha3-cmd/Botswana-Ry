@@ -25,7 +25,7 @@ export const BotswanaRegions: React.FC<BotswanaRegionsProps> = ({
             <MapPin className="w-3.5 h-3.5" />
             <span>{settings.locationsBadge}</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
+          <h2 className="animate-text-reveal text-2xl sm:text-4xl font-black text-white tracking-tight font-heading">
             {settings.locationsTitle}
           </h2>
           <p className="text-xs sm:text-sm text-gray-300">
@@ -33,7 +33,7 @@ export const BotswanaRegions: React.FC<BotswanaRegionsProps> = ({
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
           {branches.map((branch, i) => {
             const phoneTrimmed = (branch.phone || '').trim();
             const waTrimmed = (branch.whatsapp || '').trim();
@@ -82,9 +82,10 @@ export const BotswanaRegions: React.FC<BotswanaRegionsProps> = ({
                       ) : (
                         <a
                           href={hqPhoneHref}
-                          className="text-gray-400 hover:text-gray-200 text-[11px]"
+                          title={`Call Mmamashia HQ: ${settings.phoneDisplay}`}
+                          className="text-gray-300 hover:text-white text-[11px] font-medium tabular-nums whitespace-nowrap"
                         >
-                          Via HQ ({settings.phoneDisplay})
+                          {settings.phoneDisplay} (HQ)
                         </a>
                       )}
                     </div>

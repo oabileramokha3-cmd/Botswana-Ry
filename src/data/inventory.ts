@@ -2777,6 +2777,18 @@ export const BOTSWANA_BRANCHES: BranchLocation[] = [
       'Central District Inventory Yard, Agricultural Implements & Spare Parts Coordination',
     isHQ: false,
   },
+  {
+    name: 'Oodi, Botswana',
+    address: 'Oodi, Kgatleng District, Botswana',
+    phone: '',
+    mobile: '+267 71 810 774',
+    whatsapp: '+267 71 810 774',
+    email: 'Adminbw@ryagri.com',
+    hours: 'Mon - Fri: 08:00 - 17:00',
+    facilities:
+      'Kgatleng District Regional Inventory Yard — Tractors, Farming Implements & Field Support',
+    isHQ: false,
+  },
 ];
 
 export const BOTSWANA_DISTRICTS = [
@@ -2785,7 +2797,7 @@ export const BOTSWANA_DISTRICTS = [
   'Chobe (Pandamatenga Commercial Hub, Kasane)',
   'Central (Mahalapye, Palapye, Serowe, Bobonong, Tuli Block)',
   'Kweneng (Molepolole, Letlhakeng)',
-  'Kgatleng (Mochudi, Mmamashia, Artesia)',
+  'Kgatleng (Mochudi, Mmamashia, Oodi, Artesia)',
   'Ghanzi & Sandveld Ranches',
   'Ngamiland (Maun, Gumare, Sehithwa)',
   'North-East & Francistown',
@@ -2806,7 +2818,7 @@ export const FAQS = [
   {
     question: 'Where are RY AGRI Botswana warehouses and inventory yards located?',
     answer:
-      'Our Main Warehouse and Head Office is at No 4, Lot 28, Mmamashia, Botswana, supported by regional inventory locations in Kang, Francistown, and Palapye for closer customer access and nationwide field delivery.',
+      'Our Main Warehouse and Head Office is at No 4, Lot 28, Mmamashia, Botswana, supported by regional inventory locations in Kang, Francistown, Palapye, and Oodi (WhatsApp: +267 71 810 774) for closer customer access and nationwide field delivery.',
   },
   {
     question: 'Can I bundle a tractor with matching implements (disc plough, planter, sprayer, trailer)?',
@@ -2816,7 +2828,7 @@ export const FAQS = [
   {
     question: 'Can you deliver equipment directly to my lands or cattle post?',
     answer:
-      'Yes. We coordinate delivery across all 10 districts in Botswana from our Mmamashia Main Warehouse and regional yards in Kang, Francistown, and Palapye, including operator orientation on handover.',
+      'Yes. We coordinate delivery across all 10 districts in Botswana from our Mmamashia Main Warehouse and regional yards in Kang, Francistown, Palapye, and Oodi, including operator orientation on handover.',
   },
   {
     question: 'How do I receive an official BWP quotation from the sales team?',

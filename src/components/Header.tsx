@@ -295,7 +295,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => handleNavClick('locations')}
               className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-gray-200 hover:bg-[#1a1d26] hover:text-white flex items-center justify-between"
             >
-              <span>Warehouses (Mmamashia, Kang, Francistown, Palapye)</span>
+              <span>Warehouses (Mmamashia, Kang, Francistown, Palapye, Oodi)</span>
               <ChevronRight className="w-4 h-4 text-gray-500" />
             </button>
             <button

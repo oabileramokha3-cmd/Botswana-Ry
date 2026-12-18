@@ -184,7 +184,7 @@ export const Testimonials: React.FC<TestimonialsProps> = ({
                   required
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Mmamashia, Kang, Francistown, Palapye"
+                  placeholder="e.g. Mmamashia, Kang, Francistown, Palapye, Oodi"
                   className="w-full bg-[#171a25] border border-[#2e3446] rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
                 />
               </div>

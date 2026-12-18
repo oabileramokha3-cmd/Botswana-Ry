@@ -37,10 +37,11 @@ interface StaffManagerProps {
 }
 
 const DEFAULT_BRANCH_OPTIONS = [
-  'Mmamashia Main Warehouse',
+  'Mmamashia Main Warehouse & Head Office',
   'Kang, Botswana',
   'Francistown, Botswana',
   'Palapye, Botswana',
+  'Oodi, Botswana',
 ];
 
 function generateStrongPassword(): string {

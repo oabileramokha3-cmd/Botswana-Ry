@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Tractor,
+  UserCircle2,
   Users,
   X,
 } from 'lucide-react';
@@ -41,6 +42,7 @@ import { MachineryManager } from './MachineryManager';
 import { StaffManager } from './StaffManager';
 import { BranchesManager } from './BranchesManager';
 import { SiteAppearanceManager } from './SiteAppearanceManager';
+import { MyProfileManager } from './MyProfileManager';
 
 interface AdminPortalProps {
   session: PortalSession | null;
@@ -58,7 +60,7 @@ interface AdminPortalProps {
   onToast: (msg: string) => void;
 }
 
-type PortalTab = 'requests' | 'machinery' | 'branches' | 'staff' | 'appearance';
+type PortalTab = 'requests' | 'machinery' | 'profile' | 'branches' | 'staff' | 'appearance';
 
 function isAdminRole(role?: string): boolean {
   return role === 'admin' || role === 'owner';
@@ -402,6 +404,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       label: 'Machinery & Pictures',
       icon: <Tractor className="w-4 h-4" />,
     },
+    ...(session.user.id !== 'env-admin' && session.user.id !== 'env-owner'
+      ? [
+          {
+            id: 'profile' as PortalTab,
+            label: 'My Profile & Photo',
+            icon: <UserCircle2 className="w-4 h-4" />,
+          },
+        ]
+      : []),
     {
       id: 'branches',
       label: 'Warehouses & Depots',
@@ -564,9 +575,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="bg-[#0d1017] border-b border-[#212635] px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
+            <h1 className="text-lg sm:text-xl font-black text-white tracking-tight font-heading">
               {activeTab === 'requests' && 'Customer Enquiries & Quotation Dispatch'}
               {activeTab === 'machinery' && 'Machinery Inventory & Pictures'}
+              {activeTab === 'profile' && 'My Profile Picture & Custom Password'}
               {activeTab === 'branches' && 'Mmamashia Main Warehouse & Regional Yards'}
               {activeTab === 'staff' && 'Sales Team Profiles, Activity & Passwords'}
               {activeTab === 'appearance' && 'Website Editor & Content Manager'}
@@ -576,8 +588,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 'View customer enquiries, take available requests exclusively, upload quotations, and send via email or WhatsApp.'}
               {activeTab === 'machinery' &&
                 'Upload equipment photos, update BWP pricing, and manage tractor & implement stock.'}
+              {activeTab === 'profile' &&
+                'Upload your sales profile picture, update your WhatsApp details, and customize your personal password.'}
               {activeTab === 'branches' &&
-                'Manage Mmamashia Main Warehouse plus Kang, Francistown, and Palapye phone numbers and yard info.'}
+                'Manage Mmamashia Main Warehouse plus Kang, Francistown, Palapye, and Oodi phone numbers and yard info.'}
               {activeTab === 'staff' &&
                 'Monitor who is active or inactive, manage sales profiles & photos, and create or reset staff passwords.'}
               {activeTab === 'appearance' &&
@@ -623,6 +637,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               onToast={onToast}
             />
           )}
+
+          {activeTab === 'profile' &&
+            session.user.id !== 'env-admin' &&
+            session.user.id !== 'env-owner' && (
+              <MyProfileManager
+                token={session.token}
+                currentUser={session.user}
+                branches={branches}
+                onProfileUpdated={(updatedUser) =>
+                  onSessionChange({ ...session, user: updatedUser })
+                }
+                onSalesTeamChanged={onPublicCatalogRefresh}
+                onToast={onToast}
+              />
+            )}
 
           {activeTab === 'branches' && isAdminRole(session.user.role) && (
             <BranchesManager

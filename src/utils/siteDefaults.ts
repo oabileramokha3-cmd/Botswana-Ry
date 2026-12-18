@@ -12,7 +12,7 @@ export const DEFAULT_SERVICE_CARDS: SiteServiceCard[] = [
   {
     title: 'P8.5M In-Stock Genuine Spare Parts',
     description:
-      'Full warehouse inventory of original fuel filters, hydraulic seal kits, boron disc blades, shear pins, alternator belts, and clutches stocked at our Mmamashia Main Warehouse with dispatch to Kang, Francistown, and Palapye.',
+      'Full warehouse inventory of original fuel filters, hydraulic seal kits, boron disc blades, shear pins, alternator belts, and clutches stocked at our Mmamashia Main Warehouse with dispatch to Kang, Francistown, Palapye, and Oodi.',
     highlight: 'Same-day collection or next-day courier dispatch',
   },
   {
@@ -34,7 +34,7 @@ export const DEFAULT_SITE_SETTINGS: Required<
   heroHeadlineHighlight: 'BOTSWANA’S EARTH.',
   heroHeadlineSuffix: 'POWERED BY RY AGRI.',
   heroDescription:
-    'One-stop service of agricultural machinery from our Main Warehouse at No 4, Lot 28, Mmamashia, Botswana, with regional inventory in Kang, Francistown, and Palapye. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, disc ploughs, planters, balers, sprayers, mills, and water pumps — welcoming cash buyers as well as customers funded by CEDA, NDB, and commercial banks.',
+    'One-stop service of agricultural machinery from our Main Warehouse at No 4, Lot 28, Mmamashia, Botswana, with regional inventory in Kang, Francistown, Palapye, and Oodi. Equipping Botswana’s farmers with 4WD tractors, wheel loaders, disc ploughs, planters, balers, sprayers, mills, and water pumps — welcoming cash buyers as well as customers funded by CEDA, NDB, and commercial banks.',
   catalogPdfUrl: RY_AGRI_CONTACT.catalogPdfUrl,
 
   address: RY_AGRI_CONTACT.address,
@@ -67,7 +67,7 @@ export const DEFAULT_SITE_SETTINGS: Required<
   locationsBadge: 'Nationwide Inventory Network',
   locationsTitle: 'MAIN WAREHOUSE & REGIONAL INVENTORY YARDS',
   locationsSubtitle:
-    'Operated from our Mmamashia Main Warehouse with regional equipment inventory in Kang, Francistown, and Palapye so Botswana’s farmers can inspect and collect machinery closer to their lands.',
+    'Operated from our Mmamashia Main Warehouse with regional equipment inventory in Kang, Francistown, Palapye, and Oodi so Botswana’s farmers can inspect and collect machinery closer to their lands.',
 
   reviewsBadge: 'Customer Reviews & Feedback',
   reviewsTitle: 'BOTSWANA CUSTOMER REVIEWS',
@@ -89,7 +89,7 @@ export const DEFAULT_SITE_SETTINGS: Required<
   footerAboutText:
     'One-stop service of agricultural machinery. Botswana’s dedicated supplier of tractors, combine harvesters, planters, balers, boom sprayers, hammer mills, and water pumps — supported by mobile field units.',
   footerLineupSummary:
-    'Mmamashia Main Warehouse • Kang, Botswana • Francistown, Botswana • Palapye, Botswana • 4WD & walking tractors • Pro-forma invoices for CEDA, NDB & bank buyers • Disc ploughs • Precision grain planters • Crop sprayers • Round balers & hammer mills • Water pumps.',
+    'Mmamashia Main Warehouse • Kang, Botswana • Francistown, Botswana • Palapye, Botswana • Oodi, Botswana • 4WD & walking tractors • Pro-forma invoices for CEDA, NDB & bank buyers • Disc ploughs • Precision grain planters • Crop sprayers • Round balers & hammer mills • Water pumps.',
   footerCopyrightText:
     '© 2026 RY AGRI Botswana. All Rights Reserved. No 4, Lot 28, Mmamashia, Botswana.',
 };

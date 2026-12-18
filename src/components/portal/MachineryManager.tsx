@@ -49,6 +49,7 @@ const STOCK_STATUSES: MachineryItem['stockStatus'][] = [
   'In Stock - Kang',
   'In Stock - Francistown',
   'In Stock - Palapye',
+  'In Stock - Oodi',
   'Arriving Soon',
   'Built to Order',
 ];

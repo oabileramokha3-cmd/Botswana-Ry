@@ -44,7 +44,7 @@ export const SalesTeamSection: React.FC<SalesTeamSectionProps> = ({
               <Users className="w-3 h-3" />
               <span>{settings.salesTeamBadge}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight font-heading">
+            <h2 className="animate-text-reveal text-xl sm:text-2xl font-black text-white tracking-tight font-heading">
               {settings.salesTeamTitle}
             </h2>
             <p className="text-xs text-gray-300">

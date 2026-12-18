@@ -132,6 +132,25 @@ export async function changeOwnPassword(
   return parseJsonResponse(res);
 }
 
+export async function updateOwnProfile(
+  token: string,
+  patch: {
+    displayName?: string;
+    title?: string;
+    branch?: string;
+    photoUrl?: string;
+    whatsapp?: string;
+    whatsappLink?: string;
+  }
+): Promise<{ user: PortalUserPublic }> {
+  const res = await fetch('/api/portal/me', {
+    method: 'PATCH',
+    headers: authHeaders(token),
+    body: JSON.stringify(patch),
+  });
+  return parseJsonResponse(res);
+}
+
 export async function sendPortalHeartbeat(
   token: string
 ): Promise<{ ok: boolean; user?: PortalUserPublic }> {

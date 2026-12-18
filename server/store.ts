@@ -49,12 +49,14 @@ export interface StoredPortalUser extends PortalUserPublic {
 
 const CATALOG_VERSION = 'ryagri-2026-v2';
 const SALES_TEAM_SEED_VERSION = 'ryagri-sales-team-2026-v1';
+const BRANCHES_SEED_VERSION = 'ryagri-branches-2026-oodi-v1';
 export const PENDING_PASSWORD_HASH = 'PENDING_ADMIN_PASSWORD_SETUP';
 export const DEFAULT_HERO_BACKGROUND_URL = DEFAULT_SITE_SETTINGS.heroBackgroundUrl;
 
 interface PortalDatabase {
   catalogVersion?: string;
   salesTeamSeededVersion?: string;
+  branchesSeededVersion?: string;
   users: StoredPortalUser[];
   inventory: MachineryItem[];
   branches: BranchLocation[];
@@ -284,6 +286,39 @@ export class PortalStore {
     };
   }
 
+  private applyDefaultBranchesSeed(
+    branches: BranchLocation[],
+    currentBranchSeedVersion?: string
+  ): { branches: BranchLocation[]; seededVersion?: string; changed: boolean } {
+    if (branches.length === 0) {
+      return {
+        branches: cloneSeed(BOTSWANA_BRANCHES),
+        seededVersion: BRANCHES_SEED_VERSION,
+        changed: true,
+      };
+    }
+
+    if (currentBranchSeedVersion === BRANCHES_SEED_VERSION) {
+      return { branches, seededVersion: currentBranchSeedVersion, changed: false };
+    }
+
+    const nextBranches = [...branches];
+    let changed = false;
+    for (const seedBranch of BOTSWANA_BRANCHES) {
+      const key = seedBranch.name.split(',')[0].trim().toLowerCase();
+      if (!nextBranches.some((b) => b.name.toLowerCase().includes(key))) {
+        nextBranches.push(cloneSeed(seedBranch));
+        changed = true;
+      }
+    }
+
+    return {
+      branches: nextBranches,
+      seededVersion: BRANCHES_SEED_VERSION,
+      changed: changed || currentBranchSeedVersion !== BRANCHES_SEED_VERSION,
+    };
+  }
+
   private async ensureInitialized(): Promise<PortalDatabase> {
     try {
       const content = await fs.readFile(this.dbFilePath, 'utf8');
@@ -321,6 +356,7 @@ export class PortalStore {
         const migrated: PortalDatabase = {
           catalogVersion: CATALOG_VERSION,
           salesTeamSeededVersion: seededUsersResult.seededVersion,
+          branchesSeededVersion: BRANCHES_SEED_VERSION,
           users: seededUsersResult.users,
           inventory: [...preservedCustomItems, ...cloneSeed(INVENTORY_ITEMS)],
           branches: seedBranches,
@@ -333,18 +369,24 @@ export class PortalStore {
         return migrated;
       }
 
+      const seededBranchesResult = this.applyDefaultBranchesSeed(
+        existingBranches,
+        parsed.branchesSeededVersion
+      );
+
       const resolved: PortalDatabase = {
         catalogVersion: CATALOG_VERSION,
         salesTeamSeededVersion: seededUsersResult.seededVersion,
+        branchesSeededVersion: seededBranchesResult.seededVersion,
         users: seededUsersResult.users,
         inventory: existingInventory.length > 0 ? existingInventory : cloneSeed(INVENTORY_ITEMS),
-        branches: existingBranches.length > 0 ? existingBranches : cloneSeed(BOTSWANA_BRANCHES),
+        branches: seededBranchesResult.branches,
         inquiries: existingInquiries,
         serviceRequests: existingServiceRequests,
         reviews: existingReviews,
         siteSettings,
       };
-      if (seededUsersResult.changed) {
+      if (seededUsersResult.changed || seededBranchesResult.changed) {
         await this.persist(resolved);
       }
       return resolved;
@@ -357,6 +399,7 @@ export class PortalStore {
       const initial: PortalDatabase = {
         catalogVersion: CATALOG_VERSION,
         salesTeamSeededVersion: seededUsersResult.seededVersion,
+        branchesSeededVersion: BRANCHES_SEED_VERSION,
         users: seededUsersResult.users,
         inventory: cloneSeed(INVENTORY_ITEMS),
         branches: cloneSeed(BOTSWANA_BRANCHES),
@@ -592,11 +635,10 @@ export class PortalStore {
       if (patch.whatsapp !== undefined) {
         target.whatsapp = patch.whatsapp.trim().slice(0, 40);
       }
-      if (patch.whatsappLink !== undefined || patch.whatsapp !== undefined) {
-        target.whatsappLink = sanitizeWhatsAppUrl(
-          patch.whatsappLink !== undefined ? patch.whatsappLink : target.whatsappLink,
-          target.whatsapp
-        );
+      if (patch.whatsappLink !== undefined) {
+        target.whatsappLink = sanitizeWhatsAppUrl(patch.whatsappLink, target.whatsapp);
+      } else if (patch.whatsapp !== undefined) {
+        target.whatsappLink = sanitizeWhatsAppUrl('', target.whatsapp);
       }
       if (typeof patch.showOnWebsite === 'boolean') {
         target.showOnWebsite = patch.showOnWebsite;
@@ -630,6 +672,64 @@ export class PortalStore {
       }
       db.users.splice(index, 1);
       await this.persist(db);
+    });
+  }
+
+  async updateOwnProfile(
+    userId: string,
+    patch: {
+      displayName?: string;
+      title?: string;
+      branch?: string;
+      photoUrl?: string;
+      whatsapp?: string;
+      whatsappLink?: string;
+    }
+  ): Promise<PortalUserPublic> {
+    return this.runSerialized(async (db) => {
+      const target = db.users.find((u) => u.id === userId);
+      if (!target || !target.active) {
+        throw new PortalAccessError('Active user account not found.', 404);
+      }
+      if (patch.displayName !== undefined) {
+        const trimmed = String(patch.displayName).trim();
+        if (trimmed.length < 2 || trimmed.length > 60) {
+          throw new Error('Display name must be between 2 and 60 characters.');
+        }
+        target.displayName = trimmed;
+      }
+      if (patch.title !== undefined) {
+        target.title = String(patch.title).trim().slice(0, 80);
+      }
+      if (patch.branch !== undefined) {
+        const trimmedBranch = String(patch.branch).trim().slice(0, 120);
+        if (trimmedBranch) {
+          target.branch = trimmedBranch;
+        }
+      }
+      if (patch.photoUrl !== undefined) {
+        const raw = String(patch.photoUrl || '').trim();
+        if (!raw) {
+          target.photoUrl = '';
+        } else {
+          const clean = sanitizeImageUrl(raw);
+          if (!clean) {
+            throw new Error('Please upload or provide a valid profile photo.');
+          }
+          target.photoUrl = clean;
+        }
+      }
+      if (patch.whatsapp !== undefined) {
+        target.whatsapp = String(patch.whatsapp).trim().slice(0, 40);
+      }
+      if (patch.whatsappLink !== undefined) {
+        target.whatsappLink = sanitizeWhatsAppUrl(String(patch.whatsappLink), target.whatsapp);
+      } else if (patch.whatsapp !== undefined) {
+        target.whatsappLink = sanitizeWhatsAppUrl('', target.whatsapp);
+      }
+      target.updatedAt = new Date().toISOString();
+      await this.persist(db);
+      return toPublicUser(target);
     });
   }
 
